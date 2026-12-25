@@ -1,0 +1,959 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../core/api_exception.dart';
+import '../core/theme.dart';
+import '../l10n/app_localizations.dart';
+import '../state/auth_controller.dart';
+import '../widgets/brand_art.dart';
+import '../widgets/common.dart';
+import '../widgets/origin_location_selector.dart';
+import '../widgets/person_form.dart';
+
+/// Sign in and account creation screen styled with Deep Teal, Champagne Gold,
+/// Emerald Green, and Warm Ivory botanical artwork.
+class AuthScreen extends StatefulWidget {
+  const AuthScreen({super.key});
+
+  @override
+  State<AuthScreen> createState() => _AuthScreenState();
+}
+
+class _AuthScreenState extends State<AuthScreen> {
+  static const _deepTeal = Color(0xFF064E46);
+  static const _emerald = Color(0xFF07966E);
+  static const _warmIvory = Color(0xFFFAF8F1);
+  static const _champagneGold = Color(0xFFD8AE55);
+  static const _darkText = Color(0xFF172B35);
+  static const _secondaryText = Color(0xFF718078);
+  static const _softBorder = Color(0xFFC7E9DC);
+
+  final _form = GlobalKey<FormState>();
+  final _fullName = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  final _contactNumber = TextEditingController();
+  final _currentAddress = TextEditingController();
+  final _otp = TextEditingController();
+  OriginLocation _originLocation = emptyOriginLocation;
+  bool _registering = false;
+  bool _otpStep = false;
+  int _cooldown = 0;
+  Timer? _cooldownTimer;
+  bool _obscurePassword = true;
+  bool _obscureConfirm = true;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _cooldownTimer?.cancel();
+    _fullName.dispose();
+    _email.dispose();
+    _password.dispose();
+    _confirm.dispose();
+    _contactNumber.dispose();
+    _currentAddress.dispose();
+    _otp.dispose();
+    super.dispose();
+  }
+
+  void _startCooldown(int seconds) {
+    _cooldownTimer?.cancel();
+    setState(() => _cooldown = seconds);
+    if (seconds <= 0) return;
+    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_cooldown <= 1) {
+        timer.cancel();
+        setState(() => _cooldown = 0);
+      } else {
+        setState(() => _cooldown--);
+      }
+    });
+  }
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    if (_registering && _otpStep) {
+      await _verifyRegisterOtp();
+      return;
+    }
+    if (!_form.currentState!.validate()) return;
+    if (_registering) {
+      await _sendRegisterOtp();
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final auth = context.read<AuthController>();
+    try {
+      await auth.login(_email.text, _password.text);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _sendRegisterOtp() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final auth = context.read<AuthController>();
+    try {
+      final cooldown = await auth.sendRegistrationOtp(
+        email: _email.text,
+        name: _fullName.text,
+      );
+      if (!mounted) return;
+      setState(() => _otpStep = true);
+      _startCooldown(cooldown);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _verifyRegisterOtp() async {
+    final l10n = AppLocalizations.of(context);
+    final code = _otp.text.trim();
+    if (code.length != 6) {
+      setState(() => _error = l10n.invalidOtpError);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final auth = context.read<AuthController>();
+    try {
+      await auth.verifyRegistrationOtp(
+        email: _email.text,
+        otp: code,
+        name: _fullName.text,
+        password: _password.text,
+        contactNumber: _contactNumber.text,
+        currentAddress: _currentAddress.text,
+        state: _originLocation.state,
+        region: _originLocation.region,
+        district: _originLocation.district,
+        taluka: _originLocation.taluka,
+        nativeVillage: _originLocation.village,
+      );
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  InputDecoration _inputDecoration({
+    required String hint,
+    required IconData icon,
+    Widget? suffixIcon,
+  }) {
+    OutlineInputBorder border(Color color, [double width = 1.25]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: color, width: width),
+        );
+
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(color: _secondaryText, fontSize: 15),
+      prefixIcon: Icon(icon, color: _deepTeal, size: 21),
+      suffixIcon: suffixIcon,
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      border: border(_softBorder),
+      enabledBorder: border(_softBorder),
+      focusedBorder: border(_emerald, 1.8),
+      errorBorder: border(const Color(0xFFB91C1C)),
+      focusedErrorBorder: border(const Color(0xFFB91C1C), 1.8),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final auth = context.watch<AuthController>();
+    final authError = auth.sessionExpired ? l10n.sessionExpired : auth.error;
+    return Scaffold(
+      backgroundColor: _warmIvory,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: Image.asset(
+                'assets/images/login_background.png',
+                fit: BoxFit.cover,
+                color: const Color(0x24FFFFFF),
+                colorBlendMode: BlendMode.modulate,
+              ),
+            ),
+          ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final compact =
+                  constraints.maxHeight < 680 || constraints.maxWidth < 360;
+              return SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          RepaintBoundary(
+                            child: _BrandingHeader(
+                              compact: compact,
+                              deepTeal: _deepTeal,
+                              gold: _champagneGold,
+                              ivory: _warmIvory,
+                            ),
+                          ),
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              20,
+                              compact ? 10 : 18,
+                              20,
+                              12,
+                            ),
+                            child: Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 420),
+                                child: _buildCard(authError, compact),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      RepaintBoundary(
+                        child: _BottomIllustration(compact: compact),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCard(String? authError, bool compact) {
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      padding: EdgeInsets.fromLTRB(22, compact ? 20 : 26, 22, compact ? 18 : 22),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFEFA),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: const Color(0xFFE7EFE9), width: 1.1),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x18064E46),
+            blurRadius: 26,
+            offset: Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Form(
+        key: _form,
+        child: AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _registering ? l10n.createAccountTitle : l10n.welcomeBack,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: Brand.headingFont,
+                  fontFamilyFallback: Brand.fontFallbacks,
+                  fontSize: compact ? 23 : 26,
+                  fontWeight: FontWeight.w700,
+                  color: _darkText,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Center(
+                child: Image.asset(
+                  'assets/images/section_divider.png',
+                  height: 16,
+                  fit: BoxFit.contain,
+                  excludeFromSemantics: true,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _registering ? l10n.registerOtpSubtitle : l10n.signInSubtitle,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: _secondaryText,
+                  height: 1.35,
+                ),
+              ),
+              const SizedBox(height: 18),
+              ErrorBanner(_error ?? authError),
+              if (_registering && _otpStep) ...[
+                _buildOtpVerificationStep(l10n),
+              ] else ...[
+                if (_registering) ...[
+                  TextFormField(
+                    controller: _fullName,
+                    textCapitalization: TextCapitalization.words,
+                    autofillHints: const [AutofillHints.name],
+                    textInputAction: TextInputAction.next,
+                    decoration: _inputDecoration(
+                      hint: l10n.fullNameRequired,
+                      icon: Icons.person_outline_rounded,
+                    ).copyWith(
+                      labelText: l10n.fullNameRequired,
+                      hintText: l10n.fullNameExampleHint,
+                    ),
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? l10n.fullNameRequiredError
+                        : null,
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                TextFormField(
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  textInputAction: TextInputAction.next,
+                  decoration: _inputDecoration(
+                    hint: _registering
+                        ? l10n.emailExampleHint
+                        : l10n.emailLabel,
+                    icon: Icons.mail_outline_rounded,
+                  ).copyWith(
+                    labelText: _registering ? '${l10n.emailLabel} *' : null,
+                  ),
+                  validator: (v) =>
+                      RegExp(r'^\S+@\S+\.\S+$').hasMatch(v?.trim() ?? '')
+                      ? null
+                      : l10n.invalidEmailError,
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _password,
+                  obscureText: _obscurePassword,
+                  autofillHints: [
+                    _registering
+                        ? AutofillHints.newPassword
+                        : AutofillHints.password,
+                  ],
+                  textInputAction: _registering
+                      ? TextInputAction.next
+                      : TextInputAction.done,
+                  onFieldSubmitted: _registering ? null : (_) => _submit(),
+                  decoration: _inputDecoration(
+                    hint: _registering ? '••••••••' : l10n.passwordLabel,
+                    icon: Icons.lock_outline_rounded,
+                    suffixIcon: IconButton(
+                      tooltip: _obscurePassword
+                          ? l10n.showPassword
+                          : l10n.hidePassword,
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        color: _darkText.withValues(alpha: 0.72),
+                        size: 20,
+                      ),
+                      onPressed: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
+                    ),
+                  ).copyWith(
+                    labelText:
+                        _registering ? l10n.passwordMinCharsLabel : null,
+                  ),
+                  validator: (v) {
+                    if (v == null || v.isEmpty) {
+                      return l10n.passwordRequiredError;
+                    }
+                    return _registering && v.length < 6
+                        ? l10n.passwordLengthError
+                        : null;
+                  },
+                ),
+                if (_registering) ...[
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _confirm,
+                    obscureText: _obscureConfirm,
+                    textInputAction: TextInputAction.done,
+                    decoration: _inputDecoration(
+                      hint: '••••••••',
+                      icon: Icons.lock_outline_rounded,
+                      suffixIcon: IconButton(
+                        tooltip: _obscureConfirm
+                            ? l10n.showConfirmPassword
+                            : l10n.hideConfirmPassword,
+                        icon: Icon(
+                          _obscureConfirm
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          color: _darkText.withValues(alpha: 0.72),
+                          size: 20,
+                        ),
+                        onPressed: () =>
+                            setState(() => _obscureConfirm = !_obscureConfirm),
+                      ),
+                    ).copyWith(
+                      labelText: l10n.confirmPasswordRequiredLabel,
+                    ),
+                    validator: (v) => v == _password.text
+                        ? null
+                        : l10n.passwordsMismatchError,
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _contactNumber,
+                    keyboardType: TextInputType.phone,
+                    textInputAction: TextInputAction.next,
+                    decoration: _inputDecoration(
+                      hint: '',
+                      icon: Icons.phone_outlined,
+                    ).copyWith(labelText: l10n.contactNumber),
+                    validator: (v) => validateContactNumber(v, l10n),
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _currentAddress,
+                    minLines: 2,
+                    maxLines: 3,
+                    keyboardType: TextInputType.streetAddress,
+                    textCapitalization: TextCapitalization.sentences,
+                    textInputAction: TextInputAction.done,
+                    decoration: _inputDecoration(
+                      hint: l10n.currentAddress,
+                      icon: Icons.home_outlined,
+                    ).copyWith(labelText: l10n.currentAddress),
+                  ),
+                  const SizedBox(height: 16),
+                  OriginLocationSelector(
+                    value: _originLocation,
+                    enabled: !_busy,
+                    onChanged: (loc) => setState(() => _originLocation = loc),
+                  ),
+                ],
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: _busy ? null : _submit,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _emerald,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(double.infinity, 52),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(28),
+                    ),
+                    elevation: 3,
+                    shadowColor: const Color(0x4507966E),
+                  ),
+                  child: _busy
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: Colors.white,
+                              ),
+                            ),
+                            if (_registering) ...[
+                              const SizedBox(width: 10),
+                              Text(l10n.sendingOtp),
+                            ],
+                          ],
+                        )
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _registering
+                                  ? Icons.mark_email_read_outlined
+                                  : Icons.login_rounded,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                _registering
+                                    ? l10n.sendVerificationOtp
+                                    : l10n.signInButton,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              Center(
+                child: TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () => setState(() {
+                          _registering = !_registering;
+                          _otpStep = false;
+                          _otp.clear();
+                          _cooldownTimer?.cancel();
+                          _cooldown = 0;
+                          _error = null;
+                        }),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                  ),
+                  child: Text.rich(
+                    TextSpan(
+                      style: const TextStyle(fontSize: 14, color: _darkText),
+                      children: _registering
+                          ? [
+                              TextSpan(
+                                text: '${l10n.alreadyHaveAccount.trimRight()} ',
+                              ),
+                              TextSpan(
+                                text: l10n.signInButton,
+                                style: const TextStyle(
+                                  color: _emerald,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ]
+                          : [
+                              TextSpan(
+                                text: '${l10n.dontHaveAccount.trimRight()} ',
+                              ),
+                              TextSpan(
+                                text: l10n.createOneAction,
+                                style: const TextStyle(
+                                  color: _emerald,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOtpVerificationStep(AppLocalizations l10n) {
+    final otpValid = _otp.text.trim().length == 6;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Brand.emeraldLight,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Brand.mintBorder),
+          ),
+          child: Text(
+            l10n.otpSentNotice(_email.text.trim()),
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: Brand.tealDeep,
+              height: 1.35,
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          l10n.sixDigitOtpLabel,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: _darkText,
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _otp,
+          keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.done,
+          maxLength: 6,
+          textAlign: TextAlign.center,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) {
+            if (!_busy && _otp.text.trim().length == 6) {
+              _verifyRegisterOtp();
+            }
+          },
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 8,
+            color: _darkText,
+          ),
+          decoration: _inputDecoration(
+            hint: '••••••',
+            icon: Icons.pin_outlined,
+          ).copyWith(counterText: ''),
+        ),
+        const SizedBox(height: 18),
+        FilledButton(
+          onPressed: (_busy || !otpValid) ? null : _verifyRegisterOtp,
+          style: FilledButton.styleFrom(
+            backgroundColor: _emerald,
+            foregroundColor: Colors.white,
+            minimumSize: const Size(double.infinity, 52),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+            ),
+            elevation: 3,
+            shadowColor: const Color(0x4507966E),
+          ),
+          child: _busy
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(l10n.verifyingOtp),
+                  ],
+                )
+              : Text(
+                  l10n.verifyOtpAndCreateAccount,
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => setState(() {
+                      _otpStep = false;
+                      _otp.clear();
+                      _error = null;
+                    }),
+              child: Text(
+                l10n.editDetailsOrEmail,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: _secondaryText,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: (_busy || _cooldown > 0) ? null : _sendRegisterOtp,
+              child: Text(
+                _cooldown > 0
+                    ? l10n.resendOtpInSeconds(_cooldown)
+                    : l10n.resendOtp,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: _cooldown > 0 ? _secondaryText : _emerald,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _BrandingHeader extends StatelessWidget {
+  const _BrandingHeader({
+    required this.compact,
+    required this.deepTeal,
+    required this.gold,
+    required this.ivory,
+  });
+
+  final bool compact;
+  final Color deepTeal;
+  final Color gold;
+  final Color ivory;
+
+  @override
+  Widget build(BuildContext context) {
+    final topInset = MediaQuery.paddingOf(context).top;
+    final leafSize = compact ? 64.0 : 88.0;
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: CustomPaint(
+        painter: _CurvedHeaderPainter(fillColor: deepTeal, borderColor: gold),
+        child: ClipPath(
+          clipper: _CurvedHeaderClipper(),
+          child: Stack(
+            children: [
+              Positioned(
+                top: topInset + 2,
+                left: -8,
+                child: Opacity(
+                  opacity: 0.9,
+                  child: Transform.rotate(
+                    angle: 1.9,
+                    child: Image.asset(
+                      'assets/images/leaf_left.png',
+                      width: leafSize,
+                      fit: BoxFit.contain,
+                      excludeFromSemantics: true,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: topInset + 2,
+                right: -8,
+                child: Opacity(
+                  opacity: 0.9,
+                  child: Transform.rotate(
+                    angle: -1.9,
+                    child: Image.asset(
+                      'assets/images/leaf_right.png',
+                      width: leafSize,
+                      fit: BoxFit.contain,
+                      excludeFromSemantics: true,
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  24,
+                  topInset + (compact ? 12 : 18),
+                  24,
+                  compact ? 26 : 36,
+                ),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppLogo(size: compact ? 96 : 150),
+                      SizedBox(height: compact ? 4 : 8),
+                      Text(
+                        AppLocalizations.of(context).productIdentity,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: Brand.headingFont,
+                          fontFamilyFallback: Brand.fontFallbacks,
+                          fontSize: compact ? 17 : 24,
+                          fontWeight: FontWeight.w700,
+                          color: Brand.goldBright,
+                          height: 1.2,
+                        ),
+                      ),
+                      // Short screens keep the space for the form.
+                      if (!compact) ...[
+                        const SizedBox(height: 4),
+                        Image.asset(
+                          'assets/images/section_divider.png',
+                          height: 18,
+                          fit: BoxFit.contain,
+                          excludeFromSemantics: true,
+                        ),
+                      ],
+                      const SizedBox(height: 3),
+                      BrandTagline(color: ivory, size: compact ? 12 : 13.5),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Path _headerArcPath(Size size) {
+  const edgeDrop = 32.0;
+  return Path()
+    ..moveTo(0, 0)
+    ..lineTo(0, size.height - edgeDrop)
+    ..quadraticBezierTo(
+      size.width / 2,
+      size.height + 16,
+      size.width,
+      size.height - edgeDrop,
+    )
+    ..lineTo(size.width, 0)
+    ..close();
+}
+
+class _CurvedHeaderClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) => _headerArcPath(size);
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+class _CurvedHeaderPainter extends CustomPainter {
+  const _CurvedHeaderPainter({
+    required this.fillColor,
+    required this.borderColor,
+  });
+
+  final Color fillColor;
+  final Color borderColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = _headerArcPath(size);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [const Color(0xFF043D37), fillColor, const Color(0xFF095E54)],
+        ).createShader(Offset.zero & size),
+    );
+
+    const edgeDrop = 32.0;
+    final curve = Path()
+      ..moveTo(0, size.height - edgeDrop)
+      ..quadraticBezierTo(
+        size.width / 2,
+        size.height + 16,
+        size.width,
+        size.height - edgeDrop,
+      );
+    canvas.drawPath(
+      curve,
+      Paint()
+        ..color = borderColor
+        ..strokeWidth = 3.2
+        ..style = PaintingStyle.stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _CurvedHeaderPainter old) =>
+      old.fillColor != fillColor || old.borderColor != borderColor;
+}
+
+class _BottomIllustration extends StatelessWidget {
+  const _BottomIllustration({required this.compact});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final artHeight = compact ? 92.0 : 128.0;
+    return SizedBox(
+      height: artHeight + bottomInset,
+      width: double.infinity,
+      child: Stack(
+        alignment: Alignment.bottomCenter,
+        children: [
+          Positioned.fill(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Opacity(
+                opacity: 0.72,
+                child: Image.asset(
+                  'assets/images/background_wave.png',
+                  width: double.infinity,
+                  fit: BoxFit.fitWidth,
+                  excludeFromSemantics: true,
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.only(bottom: bottomInset + 4),
+            child: Opacity(
+              opacity: 0.68,
+              child: Image.asset(
+                'assets/images/family_illustration.png',
+                height: compact ? 84 : 114,
+                fit: BoxFit.contain,
+                semanticLabel: AppLocalizations.of(context).familyIllustrationLabel,
+              ),
+            ),
+          ),
+          Positioned(
+            left: -8,
+            bottom: bottomInset,
+            child: Opacity(
+              opacity: 0.88,
+              child: Image.asset(
+                'assets/images/leaf_left.png',
+                width: compact ? 54 : 74,
+                fit: BoxFit.contain,
+                excludeFromSemantics: true,
+              ),
+            ),
+          ),
+          Positioned(
+            right: -8,
+            bottom: bottomInset,
+            child: Opacity(
+              opacity: 0.88,
+              child: Image.asset(
+                'assets/images/leaf_right.png',
+                width: compact ? 54 : 74,
+                fit: BoxFit.contain,
+                excludeFromSemantics: true,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

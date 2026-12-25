@@ -1,0 +1,567 @@
+{
+  "@@locale": "en",
+  "appName": "AccGenea",
+  "productIdentity": "Roots & Branches",
+  "familyTree": "Family Tree",
+  "vanshavali": "Vanshavali",
+  "treeTab": "Tree",
+  "listTab": "List",
+  "cancel": "Cancel",
+  "close": "Close",
+  "save": "Save",
+  "saveChanges": "Save changes",
+  "saveDetails": "Save details",
+  "saving": "Saving...",
+  "delete": "Delete",
+  "edit": "Edit",
+  "retry": "Retry",
+  "tryAgain": "Try again",
+  "refresh": "Refresh",
+  "back": "Back",
+  "search": "Search",
+  "continueLabel": "Continue",
+  "unknown": "Unknown",
+  "none": "None",
+  "noneRecorded": "None recorded.",
+  "notSelected": "Not selected",
+  "youBadge": "You",
+  "unlinked": "Unlinked",
+  "unlinkedMembers": "Unlinked members",
+  "memberCount": "{count, plural, =1{1 Member} other{{count} Members}}",
+  "@memberCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "membersFilteredCount": "{shown} of {total} members",
+  "@membersFilteredCount": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "showCountMembers": "{count, plural, =1{Show 1 member} other{Show {count} members}}",
+  "@showCountMembers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "generationN": "Generation {n}",
+  "@generationN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "genShort": "Gen {n}",
+  "@genShort": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "allCount": "All ({count})",
+  "@allCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "genCount": "Gen {n} ({count})",
+  "@genCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "generationOldest": "Generation 1 — Oldest known ancestors",
+  "childCount": "{count, plural, =1{1 child} other{{count} children}}",
+  "@childCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "childrenOfNames": "Children of {names}",
+  "@childrenOfNames": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "childOfParents": "{count, plural, =1{1 child of {parents}} other{{count} children of {parents}}}",
+  "@childOfParents": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "parents": {
+        "type": "String"
+      }
+    }
+  },
+  "parentsNotRecorded": "Parents not recorded",
+  "parentsLabel": "Parents: {names}",
+  "@parentsLabel": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "spouseLabel": "Spouse: {names}",
+  "@spouseLabel": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "marriedTo": "Married to",
+  "accountAndOptions": "Account and options",
+  "myProfile": "My Profile",
+  "editFamilyDetails": "Edit Family Details",
+  "language": "Language",
+  "signOut": "Sign Out",
+  "signOutConfirmTitle": "Sign Out?",
+  "signOutConfirmBody": "Are you sure you want to sign out of your account?",
+  "chooseLanguage": "Choose Language",
+  "selectPreferredLanguage": "Select your preferred language.",
+  "searchLanguageHint": "Search language",
+  "noMatchingLanguages": "No matching languages found.",
+  "applyLanguage": "Apply Language",
+  "languageApplied": "Language updated to {language}.",
+  "@languageApplied": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "rtlBadge": "RTL",
+  "welcomeBack": "Welcome Back",
+  "createAccountTitle": "Create Account",
+  "signInSubtitle": "Sign in to explore your private family tree.",
+  "registerSubtitle": "Start or join your family tree in seconds.",
+  "emailLabel": "Email",
+  "passwordLabel": "Password",
+  "confirmPasswordLabel": "Confirm password",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "showConfirmPassword": "Show confirm password",
+  "hideConfirmPassword": "Hide confirm password",
+  "signInButton": "Sign In",
+  "createAccountButton": "Create account",
+  "dontHaveAccount": "Don't have an account? ",
+  "createOneAction": "Create one",
+  "alreadyHaveAccount": "Already have an account? ",
+  "invalidEmailError": "Enter a valid email address.",
+  "passwordRequiredError": "Password is required.",
+  "passwordLengthError": "Password must be at least 6 characters.",
+  "passwordsMismatchError": "Passwords do not match.",
+  "sessionExpired": "Your session has expired. Please sign in again.",
+  "serverNotReady": "The server is not ready yet.",
+  "familyTreeLogoLabel": "Family tree logo",
+  "familyIllustrationLabel": "Family tree illustration",
+  "joinRequestsTooltip": "Join requests",
+  "addRelative": "Add Relative",
+  "noFamilyMembersYet": "No family members yet",
+  "vanshavaliSubtitle": "Generation-wise Family History",
+  "familyDetailsTitle": "Family details",
+  "familyField": "Family",
+  "familyVanshavali": "Family Vanshavali",
+  "kulSurname": "Kul / Surname",
+  "gotra": "Gotra",
+  "nativeVillage": "Native village",
+  "printSavePdf": "Print / Save PDF",
+  "preparingPdf": "Preparing…",
+  "editDetails": "Edit details",
+  "printFailed": "The Vanshavali could not be printed.",
+  "familyMembersTitle": "Family Members",
+  "familyMembersSubtitle": "All members in your family",
+  "searchMembersHint": "Search by name, relation or place",
+  "clearSearch": "Clear search",
+  "filterMembers": "Filter members",
+  "showAll": "Show all",
+  "noMatchingMembers": "No matching family members.",
+  "allMembers": "All Members",
+  "generationHeading": "Generation",
+  "genderHeading": "Gender",
+  "relationshipHeading": "Relationship",
+  "personNoLongerInTree": "This person is no longer in your tree.",
+  "deletePersonTitle": "Delete person?",
+  "deletePersonBody": "Delete {name} and remove all links to them?",
+  "@deletePersonBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personDeleted": "{name} was deleted.",
+  "@personDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "editProfileDetails": "Edit Profile Details",
+  "quickAddRelative": "Quick Add Relative",
+  "quickAddRelation": "Add {relation}",
+  "@quickAddRelation": {
+    "placeholders": {
+      "relation": {
+        "type": "String"
+      }
+    }
+  },
+  "profileInformation": "Profile Information",
+  "parents": "Parents",
+  "spouses": "Spouses",
+  "children": "Children",
+  "siblings": "Siblings",
+  "readOnlyRecordNote": "Only the member who added or claimed this record can edit it.",
+  "born": "Born",
+  "dateOfBirth": "Date of birth",
+  "birthplace": "Birthplace",
+  "marriageDate": "Marriage date",
+  "married": "Married",
+  "deathDate": "Death date",
+  "died": "Died",
+  "currentPlace": "Current place",
+  "livesIn": "Lives in",
+  "maidenName": "Maiden name",
+  "parentsVillage": "Parents' village",
+  "spouseCountLabel": "Spouse(s)",
+  "notes": "Notes",
+  "son": "Son",
+  "daughter": "Daughter",
+  "child": "Child",
+  "brother": "Brother",
+  "sister": "Sister",
+  "sibling": "Sibling",
+  "spouse": "Spouse",
+  "father": "Father",
+  "mother": "Mother",
+  "relativeDefault": "Relative",
+  "genderUnspecified": "Unspecified",
+  "genderFemale": "Female",
+  "genderMale": "Male",
+  "genderOther": "Other",
+  "parentBiological": "Biological",
+  "parentAdoptive": "Adoptive",
+  "parentStep": "Step",
+  "addRelativeSubtitle": "Connect a family member to your tree",
+  "relativeOf": "Relative of",
+  "choosePersonError": "Choose a person.",
+  "selectRelationship": "Select relationship",
+  "missingParentWarning": "{name} has no parent recorded yet. Add a father or mother first so siblings share a parent link.",
+  "@missingParentWarning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "thisPerson": "This person",
+  "parentLinkType": "Parent link type",
+  "profileDetails": "Profile Details",
+  "linkExistingMember": "Link someone already in the tree",
+  "personLabel": "Person",
+  "additionalVanshavaliDetails": "Additional Vanshavali details",
+  "relativeSaved": "Relative saved.",
+  "possibleDuplicate": "Possible duplicate",
+  "duplicateExistsMsg": "Your tree already has someone with this name.",
+  "useAction": "Use",
+  "createNewAnyway": "Create new anyway",
+  "fullNameRequired": "Full name *",
+  "nameRequiredError": "Name is required.",
+  "clearField": "Clear {label}",
+  "@clearField": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "editPersonTitle": "Edit {name}",
+  "@editPersonTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "changesSaved": "Changes saved.",
+  "familyDetailsSaved": "Family details saved.",
+  "vanshavaliTitleField": "Vanshavali title",
+  "district": "District",
+  "taluka": "Taluka",
+  "nativeVillageHelper": "Pick from the list or type another village",
+  "joinRequestsTitle": "Join requests",
+  "noPendingRequests": "No pending requests.",
+  "wantsToJoinTree": "Wants to join your tree as {name}",
+  "@wantsToJoinTree": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wantsToClaimRecord": "Wants to claim the record of {name}",
+  "@wantsToClaimRecord": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sentOnDate": "Sent {date}",
+  "@sentOnDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "reject": "Reject",
+  "approve": "Approve",
+  "requestRejected": "Request rejected.",
+  "requestApproved": "Request approved.",
+  "waitingForApproval": "Waiting for approval",
+  "vanshavaliSetup": "Vanshavali setup",
+  "pendingApprovalMessage": "Your request to join the shared Vanshavali has been sent. No member names or tree data are visible until it is approved.",
+  "checkApprovalStatus": "Check approval status",
+  "aboutYou": "About you",
+  "identifyFamilyChain": "Identify your family chain",
+  "identifyFamilyChainHint": "Your father's name or your date of birth lets us find you if a family member has already added you.",
+  "fathersName": "Father's name",
+  "familyOrigin": "Family origin",
+  "isThisYou": "Is this you?",
+  "matchingRecordsFound": "We found matching records in an existing Vanshavali. Confirm to send a join request.",
+  "fatherValue": "Father: {name}",
+  "@fatherValue": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "kulValue": "Kul: {kul}",
+  "@kulValue": {
+    "placeholders": {
+      "kul": {
+        "type": "String"
+      }
+    }
+  },
+  "gotraValue": "Gotra: {gotra}",
+  "@gotraValue": {
+    "placeholders": {
+      "gotra": {
+        "type": "String"
+      }
+    }
+  },
+  "villageValue": "Village: {village}",
+  "@villageValue": {
+    "placeholders": {
+      "village": {
+        "type": "String"
+      }
+    }
+  },
+  "yesThisIsMe": "Yes, this is me",
+  "searchByVillage": "Search by village",
+  "searchVanshavaliByVillage": "Search Vanshavali by village",
+  "matchingFamilies": "Matching families",
+  "noMatchingVanshavali": "No matching Vanshavali found in this village or nearby.",
+  "nearbyFamilies": "No exact match. Families in nearby villages:",
+  "familyNamedKul": "{kul} family",
+  "@familyNamedKul": {
+    "placeholders": {
+      "kul": {
+        "type": "String"
+      }
+    }
+  },
+  "generationsCount": "Generations: {count}",
+  "@generationsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "requestToJoin": "Request to join",
+  "startNewVanshavali": "Start a new Vanshavali",
+  "originalNameLabel": "Original name",
+  "localizedSpellingLabel": "Spelling in {language}",
+  "@localizedSpellingLabel": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "editLocalizedSpelling": "Edit spelling in {language}",
+  "@editLocalizedSpelling": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "localizedSpellingHelper": "Auto-transliterated. Edit if your family prefers a different spelling.",
+  "resetToAuto": "Reset to auto",
+  "spellingSaved": "Regional spelling saved.",
+  "choosePdfFormat": "Choose Vanshavali PDF Format",
+  "pdfCardLayout": "Card Layout",
+  "pdfCardLayoutDesc": "Generation cards with family details",
+  "pdfLineByLine": "Line-by-Line",
+  "pdfLineByLineDesc": "Classic chronological generation list",
+  "pdfLetterhead": "Letterhead",
+  "pdfLetterheadDesc": "Formal family heritage record header",
+  "pdfTreeDiagram": "Tree Diagram",
+  "pdfTreeDiagramDesc": "Visual ancestor hierarchy diagram",
+  "previewPrintSavePdf": "Preview / Print / Save",
+  "sharePdf": "Share PDF",
+  "printSaveVanshavaliTitle": "Print / Save Vanshavali",
+  "choosePrintFormat": "Choose Print Format",
+  "choosePrintFormatSubtitle": "Choose how you want to generate your Vanshavali.",
+  "printOptionsTitle": "Print Options",
+  "colorModeColor": "Color",
+  "colorModeBlackAndWhite": "Black & White",
+  "colorModeGrayscale": "Grayscale",
+  "pdfCardPortraitTitle": "Card Layout (Portrait)",
+  "previewButton": "Preview",
+  "generatePdfButton": "Generate PDF",
+  "savePdfAction": "Save PDF",
+  "printAction": "Print",
+  "shareAction": "Share",
+  "pdfSavedTo": "PDF saved to {path}",
+  "@pdfSavedTo": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "pageOfTotal": "Page {page} of {total}",
+  "@pageOfTotal": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "serialNoShort": "Sr. No.",
+  "tableRelationCol": "Relation",
+  "occupationLabel": "Occupation",
+  "uploadPhoto": "Upload Photo",
+  "chooseFromGalleryOrCamera": "Choose from Gallery or Camera",
+  "camera": "Camera",
+  "gallery": "Gallery",
+  "changePhoto": "Change Photo",
+  "removePhoto": "Remove Photo",
+  "removePhotoTitle": "Remove photo?",
+  "removePhotoBody": "This will remove the uploaded photograph and show initials instead.",
+  "photoUpdated": "Photo updated.",
+  "photoRemoved": "Photo removed.",
+  "photoUploadFailed": "Photo upload failed. Member details were saved—you can retry uploading the photo.",
+  "retryPhotoUpload": "Retry Photo Upload",
+  "cropPhoto": "Crop Photo",
+  "saveMember": "Save Member",
+  "personalDetails": "Personal Details",
+  "relationshipDetails": "Relationship Details",
+  "photoPickFailed": "Could not load the selected image.",
+  "registerOtpSubtitle": "Verify your email with a 6-digit OTP and set your password.",
+  "fullNameExampleHint": "e.g. Rohan Rathod",
+  "emailExampleHint": "you@example.com",
+  "passwordMinCharsLabel": "Password (min 6 chars) *",
+  "confirmPasswordRequiredLabel": "Confirm password *",
+  "originLocationLabel": "Origin Location",
+  "outsideIndiaCheckbox": "Outside India (enter manually)",
+  "stateLabel": "State",
+  "regionDivisionLabel": "Region (Division)",
+  "villageLabel": "Village",
+  "selectParentFirst": "Select parent first",
+  "searchStateHint": "Search state...",
+  "searchRegionHint": "Search region...",
+  "searchDistrictHint": "Search district...",
+  "searchTalukaHint": "Search taluka...",
+  "searchVillageHint": "Search village...",
+  "countryStateLabel": "Country / State",
+  "countryStateHint": "e.g. UK / California",
+  "regionCountyLabel": "Region / County",
+  "regionCountyHint": "Region",
+  "districtCityLabel": "District / City",
+  "districtCityHint": "City or District",
+  "talukaBoroughLabel": "Taluka / Borough",
+  "talukaBoroughHint": "Taluka / Area",
+  "townVillageLabel": "Town / Village",
+  "townVillageHint": "Town or Village",
+  "similarNamesLabel": "Similar names",
+  "noResultsFound": "No results found.",
+  "searchingLocations": "Searching...",
+  "sendVerificationOtp": "Send Verification OTP",
+  "sendingOtp": "Sending OTP...",
+  "otpSentNotice": "Enter the 6-digit OTP sent to {email}. Expires in 5 minutes.",
+  "@otpSentNotice": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "sixDigitOtpLabel": "6-Digit OTP",
+  "verifyOtpAndCreateAccount": "Verify OTP & Create Account",
+  "verifyingOtp": "Verifying...",
+  "editDetailsOrEmail": "Edit details / email",
+  "resendOtp": "Resend OTP",
+  "resendOtpInSeconds": "Resend OTP in {seconds}s",
+  "@resendOtpInSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "fullNameRequiredError": "Full name is required.",
+  "invalidOtpError": "Enter the 6-digit OTP.",
+  "useLocationValue": "Use \"{value}\"",
+  "@useLocationValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "contactNumber": "Contact Number",
+  "currentAddress": "Current Address",
+  "notProvided": "Not provided",
+  "invalidContactNumberError": "Enter a valid contact number (7–15 digits).",
+  "callPersonTooltip": "Call",
+  "dialerUnavailable": "Could not open the phone dialer on this device."
+}
