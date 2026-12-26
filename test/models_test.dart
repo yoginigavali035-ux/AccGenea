@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:genealogy_application/core/contact_input.dart';
 import 'package:genealogy_application/core/json.dart';
 import 'package:genealogy_application/models/enums.dart';
 import 'package:genealogy_application/models/join_request.dart';
@@ -22,7 +23,10 @@ void main() {
       'deathDate': null,
       'currentPlace': '',
       'contactNumber': '',
+      'phone': '',
+      'email': '',
       'currentAddress': '',
+      'address': '',
       'notes': '',
       'maidenName': '',
       'parentsVillage': '',
@@ -48,6 +52,36 @@ void main() {
     expect(merged.contactNumber, '+91 98765 43210');
     expect(merged.currentAddress, 'A-102, Sai Residency, Nashik');
     expect(merged.generation, 1);
+
+    final fromUpstream = Person.fromJson({
+      'id': 'p2',
+      'name': 'Mahi',
+      'phone': '+91 98230 11223',
+      'address': 'Nashik, Maharashtra',
+    });
+    expect(fromUpstream.contactNumber, '+91 98230 11223');
+    expect(fromUpstream.currentAddress, 'Nashik, Maharashtra');
+    expect(fromUpstream.hasContactNumber, isTrue);
+    expect(fromUpstream.hasCurrentAddress, isTrue);
+  });
+
+  test('parseContactInput parses email and WhatsApp numbers consistently with web', () {
+    final email = parseContactInput('pooja@example.com');
+    expect(email?.kind, RegistrationContactKind.email);
+    expect(email?.email, 'pooja@example.com');
+
+    final wa10 = parseContactInput('9823011223');
+    expect(wa10?.kind, RegistrationContactKind.whatsapp);
+    expect(wa10?.countryCode, '+91');
+    expect(wa10?.mobileNumber, '9823011223');
+
+    final waCode = parseContactInput('+91 98230 11223');
+    expect(waCode?.kind, RegistrationContactKind.whatsapp);
+    expect(waCode?.countryCode, '+91');
+    expect(waCode?.mobileNumber, '9823011223');
+
+    expect(parseContactInput('invalid-user'), isNull);
+    expect(parseContactInput('123'), isNull);
   });
 
   test('a repeated join request is parsed from the raw document', () {
@@ -101,8 +135,11 @@ void main() {
     expect(at['gf']!.dy, at['gm']!.dy);
     expect(at['gf']!.dy, lessThan(at['father']!.dy));
     expect(at['self']!.dy, lessThan(at['unlinked']!.dy));
-    expect((at['gf']!.dx - at['gm']!.dx).abs(), nodeSize.width + 40);
-    expect((at['father']!.dx - at['mother']!.dx).abs(), nodeSize.width + 40);
+    expect((at['gf']!.dx - at['gm']!.dx).abs(), nodeSize.width + spouseGap);
+    expect(
+      (at['father']!.dx - at['mother']!.dx).abs(),
+      nodeSize.width + spouseGap,
+    );
 
     final rects = [for (final p in at.values) p & nodeSize];
     for (final (i, a) in rects.indexed) {

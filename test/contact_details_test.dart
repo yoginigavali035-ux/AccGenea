@@ -394,12 +394,16 @@ void main() {
       await tester.ensureVisible(contactField);
       await tester.enterText(contactField, '+91 98765 43210');
       await tester.ensureVisible(addressField);
+      await tester.pumpAndSettle();
       await tester.enterText(
         addressField,
         'A-102, Sai Residency, Nashik',
       );
-      await tester.ensureVisible(find.text('Save changes'));
-      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+      final saveButton = find.widgetWithText(FilledButton, 'Save changes');
+      await tester.ensureVisible(saveButton);
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton);
       await tester.pumpAndSettle();
 
       expect(patchedPayloads, hasLength(1));
@@ -736,8 +740,105 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.textContaining('connected server omitted Contact Number'),
+        find.textContaining('Unable to confirm saved contact details from the server'),
         findsOneWidget,
+      );
+      cache.dispose();
+    },
+  );
+
+  testWidgets(
+    'EditPersonScreen saves and reloads live website phone/address fields cleanly',
+    (tester) async {
+      final patchedPayloads = <Map<String, dynamic>>[];
+      var serverPerson = {
+        'id': 'p1',
+        'name': 'Sushila',
+        'gender': 'female',
+        'birthplace': 'Nashik',
+        'currentPlace': 'Nashik',
+        'phone': '',
+        'email': 'sushila@example.com',
+        'address': '',
+        'parents': const <Object>[],
+        'spouses': const <Object>[],
+        'isClaimed': true,
+        'canEdit': true,
+        'canDelete': false,
+        'generation': 1,
+        'relationToUser': 'self',
+        'isSelf': true,
+      };
+      final api = ApiClient(
+        sessionStore: MemorySessionStore('jwt-token'),
+        httpClient: MockClient((request) async {
+          if (request.url.path == '/api/tree') {
+            return http.Response(
+              jsonEncode({
+                'treeId': 't1',
+                'rootPersonId': 'p1',
+                'tree': {'id': 't1', 'name': 'Sushila Family'},
+                'people': [serverPerson],
+              }),
+              200,
+            );
+          }
+          if (request.method == 'PATCH' && request.url.path == '/api/people/p1') {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            patchedPayloads.add(body);
+            serverPerson = {
+              ...serverPerson,
+              'phone': body['phone'] as String? ?? '',
+              'email': body['email'] as String? ?? '',
+              'address': body['address'] as String? ?? '',
+            };
+            return http.Response(jsonEncode({'person': serverPerson}), 200);
+          }
+          if (request.url.path == '/api/join-requests') {
+            return http.Response(jsonEncode({'requests': const []}), 200);
+          }
+          return http.Response('{}', 200);
+        }),
+      );
+      await api.restoreSession();
+      final peopleRepo = PeopleRepository(api);
+      final tree = TreeController(
+        TreeRepository(api),
+        peopleRepo,
+        JoinRequestRepository(api),
+      );
+      await tree.load();
+      final cache = PhotoCache(api);
+
+      await tester.pumpWidget(
+        _wrap(
+          tree: tree,
+          people: peopleRepo,
+          cache: cache,
+          child: EditPersonScreen(person: tree.person('p1')!),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final contactField = find.widgetWithText(TextFormField, 'Contact Number');
+      final addressField = find.widgetWithText(TextFormField, 'Current Address');
+      await tester.ensureVisible(contactField);
+      await tester.enterText(contactField, '7620055801');
+      await tester.ensureVisible(addressField);
+      await tester.enterText(addressField, 'Nashik');
+      await tester.ensureVisible(find.text('Save changes'));
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+
+      expect(patchedPayloads, hasLength(1));
+      expect(patchedPayloads.single['phone'], '7620055801');
+      expect(patchedPayloads.single['address'], 'Nashik');
+      expect(tree.person('p1')?.contactNumber, '7620055801');
+      expect(tree.person('p1')?.currentAddress, 'Nashik');
+      expect(tree.person('p1')?.email, 'sushila@example.com');
+      expect(
+        find.textContaining('Unable to confirm saved contact details'),
+        findsNothing,
       );
       cache.dispose();
     },

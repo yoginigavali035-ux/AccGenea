@@ -798,6 +798,11 @@ class _ExtraPersonFields extends StatelessWidget {
               treeDetails.gotra.trim(),
           ],
         ),
+        TextFormField(
+          controller: controller.email,
+          keyboardType: TextInputType.emailAddress,
+          decoration: InputDecoration(labelText: l10n.emailLabel),
+        ),
         DateField(
           label: l10n.marriageDate,
           value: controller.marriageDate,

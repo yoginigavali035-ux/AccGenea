@@ -129,21 +129,16 @@ class _EditPersonScreenState extends State<EditPersonScreen> {
           await names.setCustomName(widget.person.id, _langCode, edited);
         }
       }
-      final droppedContact =
-          input.contactNumber.trim().isNotEmpty &&
-          !updated.hasContactNumber &&
-          updated.contactNumber.trim().isEmpty;
-      final droppedAddress =
-          input.currentAddress.trim().isNotEmpty &&
-          !updated.hasCurrentAddress &&
-          updated.currentAddress.trim().isEmpty;
-      if ((droppedContact || droppedAddress) && mounted) {
+      final contactSubmitted = input.contactNumber.trim().isNotEmpty;
+      final addressSubmitted = input.currentAddress.trim().isNotEmpty;
+      final contactMissing =
+          contactSubmitted && updated.contactNumber.trim().isEmpty;
+      final addressMissing =
+          addressSubmitted && updated.currentAddress.trim().isEmpty;
+      if ((contactMissing || addressMissing) && mounted) {
         setState(() {
           _busy = false;
-          _error =
-              'Other changes were saved, but the connected server omitted '
-              'Contact Number / Current Address. Please deploy the updated '
-              'backend server to persist contact details.';
+          _error = l10n.confirmServerSaveError;
         });
         return;
       }

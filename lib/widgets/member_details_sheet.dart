@@ -20,7 +20,11 @@ import 'photo_picker_sheet.dart';
 
 /// Opens an animated bottom sheet showing full member profile, parents,
 /// spouses, children, quick-add actions, edit, and delete.
-Future<void> showMemberDetailsSheet(BuildContext context, String personId) {
+Future<void> showMemberDetailsSheet(
+  BuildContext context,
+  String personId, {
+  ValueChanged<String>? onPersonChanged,
+}) {
   ScaffoldMessenger.of(context).removeCurrentSnackBar();
   return showGeneralDialog<void>(
     context: context,
@@ -59,7 +63,10 @@ Future<void> showMemberDetailsSheet(BuildContext context, String personId) {
                 ).animate(curved),
                 child: FadeTransition(
                   opacity: curved,
-                  child: _MemberDetailsSheet(initialPersonId: personId),
+                  child: _MemberDetailsSheet(
+                    initialPersonId: personId,
+                    onPersonChanged: onPersonChanged,
+                  ),
                 ),
               ),
             ),
@@ -71,9 +78,13 @@ Future<void> showMemberDetailsSheet(BuildContext context, String personId) {
 }
 
 class _MemberDetailsSheet extends StatefulWidget {
-  const _MemberDetailsSheet({required this.initialPersonId});
+  const _MemberDetailsSheet({
+    required this.initialPersonId,
+    this.onPersonChanged,
+  });
 
   final String initialPersonId;
+  final ValueChanged<String>? onPersonChanged;
 
   @override
   State<_MemberDetailsSheet> createState() => _MemberDetailsSheetState();
@@ -105,6 +116,7 @@ class _MemberDetailsSheetState extends State<_MemberDetailsSheet> {
       _personId = id;
       _error = null;
     });
+    widget.onPersonChanged?.call(id);
     _refresh();
   }
 
@@ -508,12 +520,25 @@ class _MemberDetailsSheetState extends State<_MemberDetailsSheet> {
                   child: ProfileInfoList(entries: profileEntries),
                 ),
 
+                // Relationships (Parents, Spouses, Children)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    l10n.relationshipsHeading,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: Brand.tealDeep,
+                    ),
+                  ),
+                ),
                 _relativesCard(
                   l10n,
                   isRtl,
                   l10n.parents,
                   Icons.supervisor_account_rounded,
                   parents,
+                  emptyText: l10n.parentsNotRecorded,
                 ),
                 _relativesCard(
                   l10n,
@@ -563,13 +588,14 @@ class _MemberDetailsSheetState extends State<_MemberDetailsSheet> {
     bool isRtl,
     String title,
     IconData icon,
-    List<(Person?, String)> relatives,
-  ) => _SheetCard(
+    List<(Person?, String)> relatives, {
+    String? emptyText,
+  }) => _SheetCard(
     title: title,
     icon: icon,
     child: relatives.every((r) => r.$1 == null)
         ? Text(
-            l10n.noneRecorded,
+            emptyText ?? l10n.noneRecorded,
             style: const TextStyle(fontSize: 13, color: Brand.slate500),
           )
         : Column(

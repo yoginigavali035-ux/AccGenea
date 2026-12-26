@@ -36,6 +36,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _fatherName = TextEditingController();
   final _birthplace = TextEditingController();
   final _contactNumber = TextEditingController();
+  final _email = TextEditingController();
   final _currentAddress = TextEditingController();
   final _kul = TextEditingController();
   final _gotra = TextEditingController();
@@ -61,41 +62,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (_name.text.isEmpty && user.name.isNotEmpty) {
       _name.text = user.name;
     }
-    if (_contactNumber.text.isEmpty) {
-      final phone = user.contactNumber.isNotEmpty
-          ? user.contactNumber
-          : auth.pendingContactNumber;
-      if (phone.isNotEmpty) _contactNumber.text = phone;
+    if (_contactNumber.text.isEmpty && user.contactNumber.isNotEmpty) {
+      _contactNumber.text = user.contactNumber;
     }
-    if (_currentAddress.text.isEmpty) {
-      final addr = user.currentAddress.isNotEmpty
-          ? user.currentAddress
-          : auth.pendingCurrentAddress;
-      if (addr.isNotEmpty) _currentAddress.text = addr;
+    if (_email.text.isEmpty && user.email.isNotEmpty) {
+      _email.text = user.email;
     }
-    if (_location == emptyOriginLocation) {
-      final state = user.state.isNotEmpty ? user.state : auth.pendingState;
-      final region = user.region.isNotEmpty ? user.region : auth.pendingRegion;
-      final district = user.district.isNotEmpty
-          ? user.district
-          : auth.pendingDistrict;
-      final taluka = user.taluka.isNotEmpty ? user.taluka : auth.pendingTaluka;
-      final village = user.nativeVillage.isNotEmpty
-          ? user.nativeVillage
-          : auth.pendingNativeVillage;
-      if (state.isNotEmpty ||
-          region.isNotEmpty ||
-          district.isNotEmpty ||
-          taluka.isNotEmpty ||
-          village.isNotEmpty) {
-        _location = (
-          state: state,
-          region: region,
-          district: district,
-          taluka: taluka,
-          village: village,
-        );
-      }
+    if (_currentAddress.text.isEmpty && user.currentAddress.isNotEmpty) {
+      _currentAddress.text = user.currentAddress;
+    }
+    if (_location == emptyOriginLocation &&
+        (user.state.isNotEmpty ||
+            user.region.isNotEmpty ||
+            user.district.isNotEmpty ||
+            user.taluka.isNotEmpty ||
+            user.nativeVillage.isNotEmpty)) {
+      _location = (
+        state: user.state,
+        region: user.region,
+        district: user.district,
+        taluka: user.taluka,
+        village: user.nativeVillage,
+      );
     }
   }
 
@@ -106,6 +94,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _fatherName,
       _birthplace,
       _contactNumber,
+      _email,
       _currentAddress,
       _kul,
       _gotra,
@@ -225,6 +214,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           dateOfBirth: _dateOfBirth,
           birthplace: _birthplace.text,
           contactNumber: _contactNumber.text,
+          email: _email.text,
           currentAddress: _currentAddress.text,
           nativeVillage: _location.village,
           kul: _kul.text,
@@ -335,6 +325,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 keyboardType: TextInputType.phone,
                 decoration: InputDecoration(labelText: l10n.contactNumber),
                 validator: (v) => validateContactNumber(v, l10n),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                decoration: InputDecoration(labelText: l10n.emailLabel),
               ),
               const SizedBox(height: 12),
               TextFormField(

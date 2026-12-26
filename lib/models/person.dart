@@ -34,6 +34,7 @@ class Person {
     this.deathDate,
     this.currentPlace = '',
     this.contactNumber = '',
+    this.email = '',
     this.currentAddress = '',
     this.notes = '',
     this.maidenName = '',
@@ -60,41 +61,51 @@ class Person {
     this.hasGotra = false,
   });
 
-  factory Person.fromJson(Json json) => Person(
-    id: json['id'] as String,
-    name: json['name'] as String,
-    gender: Gender.parse(json['gender']),
-    dateOfBirth: parseDateOnly(json['dateOfBirth']),
-    birthplace: json['birthplace'] as String? ?? '',
-    marriageDate: parseDateOnly(json['marriageDate']),
-    deathDate: parseDateOnly(json['deathDate']),
-    currentPlace: json['currentPlace'] as String? ?? '',
-    contactNumber: json['contactNumber'] as String? ?? '',
-    currentAddress: json['currentAddress'] as String? ?? '',
-    notes: json['notes'] as String? ?? '',
-    maidenName: json['maidenName'] as String? ?? '',
-    parentsVillage: json['parentsVillage'] as String? ?? '',
-    nativeVillage: json['nativeVillage'] as String? ?? '',
-    kul: json['kul'] as String? ?? '',
-    gotra: json['gotra'] as String? ?? '',
-    photoUrl: json['photoUrl'] as String? ?? '',
-    parents: parseList(json['parents'], ParentLink.fromJson),
-    spouses: List<String>.from(json['spouses'] as List? ?? const []),
-    createdAt: parseTimestamp(json['createdAt']),
-    updatedAt: parseTimestamp(json['updatedAt']),
-    isClaimed: json['isClaimed'] as bool? ?? false,
-    canEdit: json['canEdit'] as bool? ?? false,
-    canDelete: json['canDelete'] as bool? ?? false,
-    level: json['level'] as int?,
-    generation: json['generation'] as int?,
-    relationToUser: json['relationToUser'] as String?,
-    isSelf: json['isSelf'] as bool? ?? false,
-    hasContactNumber: json.containsKey('contactNumber'),
-    hasCurrentAddress: json.containsKey('currentAddress'),
-    hasNativeVillage: json.containsKey('nativeVillage'),
-    hasKul: json.containsKey('kul'),
-    hasGotra: json.containsKey('gotra'),
-  );
+  factory Person.fromJson(Json json) {
+    final directContact = (json['contactNumber'] as String? ?? '').trim();
+    final phone = (json['phone'] as String? ?? '').trim();
+    final directAddress = (json['currentAddress'] as String? ?? '').trim();
+    final address = (json['address'] as String? ?? '').trim();
+
+    return Person(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      gender: Gender.parse(json['gender']),
+      dateOfBirth: parseDateOnly(json['dateOfBirth']),
+      birthplace: json['birthplace'] as String? ?? '',
+      marriageDate: parseDateOnly(json['marriageDate']),
+      deathDate: parseDateOnly(json['deathDate']),
+      currentPlace: json['currentPlace'] as String? ?? '',
+      contactNumber: directContact.isNotEmpty ? directContact : phone,
+      email: (json['email'] as String? ?? '').trim(),
+      currentAddress: directAddress.isNotEmpty ? directAddress : address,
+      notes: json['notes'] as String? ?? '',
+      maidenName: json['maidenName'] as String? ?? '',
+      parentsVillage: json['parentsVillage'] as String? ?? '',
+      nativeVillage: json['nativeVillage'] as String? ?? '',
+      kul: json['kul'] as String? ?? '',
+      gotra: json['gotra'] as String? ?? '',
+      photoUrl: json['photoUrl'] as String? ?? '',
+      parents: parseList(json['parents'], ParentLink.fromJson),
+      spouses: List<String>.from(json['spouses'] as List? ?? const []),
+      createdAt: parseTimestamp(json['createdAt']),
+      updatedAt: parseTimestamp(json['updatedAt']),
+      isClaimed: json['isClaimed'] as bool? ?? false,
+      canEdit: json['canEdit'] as bool? ?? false,
+      canDelete: json['canDelete'] as bool? ?? false,
+      level: json['level'] as int?,
+      generation: json['generation'] as int?,
+      relationToUser: json['relationToUser'] as String?,
+      isSelf: json['isSelf'] as bool? ?? false,
+      hasContactNumber:
+          json.containsKey('contactNumber') || json.containsKey('phone'),
+      hasCurrentAddress:
+          json.containsKey('currentAddress') || json.containsKey('address'),
+      hasNativeVillage: json.containsKey('nativeVillage'),
+      hasKul: json.containsKey('kul'),
+      hasGotra: json.containsKey('gotra'),
+    );
+  }
 
   final String id;
   final String name;
@@ -109,6 +120,7 @@ class Person {
   final DateTime? deathDate;
   final String currentPlace;
   final String contactNumber;
+  final String email;
   final String currentAddress;
   final String notes;
   final String maidenName;
@@ -154,6 +166,7 @@ class Person {
     deathDate: deathDate,
     currentPlace: currentPlace,
     contactNumber: contactNumber,
+    email: email,
     currentAddress: currentAddress,
     notes: notes,
     maidenName: maidenName,
@@ -192,6 +205,7 @@ class PersonInput {
     this.deathDate,
     this.currentPlace = '',
     this.contactNumber = '',
+    this.email = '',
     this.currentAddress = '',
     this.notes = '',
     this.maidenName = '',
@@ -209,6 +223,7 @@ class PersonInput {
   final DateTime? deathDate;
   final String currentPlace;
   final String contactNumber;
+  final String email;
   final String currentAddress;
   final String notes;
   final String maidenName;
@@ -218,6 +233,8 @@ class PersonInput {
   final String gotra;
 
   /// Every field, so that emptied ones are cleared by PATCH /api/people/:id.
+  /// Sends both (`contactNumber` / `phone`, `currentAddress` / `address`) so it
+  /// works seamlessly with both the live server (`06bb821`) and updated backend.
   Json toJson() => {
     'name': name.trim(),
     'gender': gender.value,
@@ -227,7 +244,10 @@ class PersonInput {
     'deathDate': formatDateOnly(deathDate),
     'currentPlace': currentPlace.trim(),
     'contactNumber': contactNumber.trim(),
+    'phone': contactNumber.trim(),
+    'email': email.trim(),
     'currentAddress': currentAddress.trim(),
+    'address': currentAddress.trim(),
     'notes': notes.trim(),
     'maidenName': maidenName.trim(),
     'parentsVillage': parentsVillage.trim(),

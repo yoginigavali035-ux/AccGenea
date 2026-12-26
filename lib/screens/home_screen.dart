@@ -38,6 +38,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Tabs are built on first use and then keep their state.
   final _opened = {0};
   int? _generation;
+  PeopleFilter _treeFilter = const PeopleFilter();
   String? _selectedPersonId;
 
   // Cached so the diagram is only laid out again when its input changes.
@@ -77,8 +78,30 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _openPerson(Person person) async {
     setState(() => _selectedPersonId = person.id);
-    await showMemberDetailsSheet(context, person.id);
-    if (mounted && _selectedPersonId == person.id) {
+    await showMemberDetailsSheet(
+      context,
+      person.id,
+      onPersonChanged: (nextId) {
+        if (!mounted) return;
+        final controller = context.read<TreeController>();
+        final nextPerson = controller.person(nextId);
+        setState(() {
+          _selectedPersonId = nextId;
+          // Ensure navigated parent/spouse/child is visible if filtered out.
+          if (nextPerson != null &&
+              _generation != null &&
+              nextPerson.generation != _generation) {
+            _generation = null;
+          }
+          if (nextPerson != null &&
+              _treeFilter.count > 0 &&
+              !_treeFilter.matches(nextPerson)) {
+            _treeFilter = const PeopleFilter();
+          }
+        });
+      },
+    );
+    if (mounted) {
       setState(() => _selectedPersonId = null);
     }
   }
@@ -91,12 +114,19 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  /// "Asha Patil's Vanshavali" is shown above the words "Family Tree".
-  String _familyName(String? treeName, AppLocalizations l10n) {
+  /// "Asha Patil's Vanshavali" -> "Asha Patil's" shown beside "Family Tree".
+  String _familyName(String? treeName, Person? me, AppLocalizations l10n) {
     final name = (treeName ?? '')
-        .replaceFirst(RegExp(r'\s+(Vanshavali|Family Tree)$'), '')
+        .replaceFirst(
+          RegExp(r'\s+(Vanshavali|Family Tree)$', caseSensitive: false),
+          '',
+        )
         .trim();
-    return name.isEmpty ? l10n.appName : capitalizeWords(name);
+    if (name.isNotEmpty) return capitalizeWords(name);
+    if (me != null && me.displayName.trim().isNotEmpty) {
+      return "${me.displayName}'s";
+    }
+    return l10n.appName;
   }
 
   List<Person> _filter(List<Person> people, int? generation) {
@@ -130,8 +160,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final generation = counts.containsKey(_generation) ? _generation : null;
     final visible = _filter(people, generation);
     final requests = controller.joinRequests.length;
-    final rootId = controller.tree?.rootPersonId;
-    final me = rootId == null ? null : controller.person(rootId);
+    final authRootId = context.read<AuthController>().user?.rootPersonId;
+    final rootId = (authRootId != null && authRootId.isNotEmpty)
+        ? authRootId
+        : (controller.tree?.rootPersonId ?? '');
+    final me = rootId.isEmpty ? null : controller.person(rootId);
     // Wide and landscape screens keep their height for the content.
     final wide = MediaQuery.sizeOf(context).width >= 600;
 
@@ -146,7 +179,10 @@ class _HomeScreenState extends State<HomeScreen> {
         body: Column(
           children: [
             MobileTreeHeader(
-              title: localizedText(context, _familyName(details?.name, l10n)),
+              title: localizedText(
+                context,
+                _familyName(details?.name, me, l10n),
+              ),
               memberCount: people.length,
               pendingRequests: requests,
               userEmail: context.read<AuthController>().user?.email ?? '',
@@ -201,7 +237,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                   index: _tab,
                                   sizing: StackFit.expand,
                                   children: [
-                                    _treeTab(counts, generation, visible),
+                                    _treeTab(
+                                      counts,
+                                      generation,
+                                      visible,
+                                      rootId,
+                                    ),
                                     if (_opened.contains(1))
                                       VanshavaliView(
                                         details: details,
@@ -248,39 +289,32 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _treeTab(Map<int, int> counts, int? generation, List<Person> visible) {
+  Widget _treeTab(
+    Map<int, int> counts,
+    int? generation,
+    List<Person> visible,
+    String rootId,
+  ) {
     final tree = context.read<TreeController>();
     final people = tree.people;
-    return Column(
-      children: [
-        _generationFilter(counts, people.length, generation),
-        Expanded(
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            child: TreeView(
-              key: ValueKey(generation),
-              people: visible,
-              selectedPersonId: _selectedPersonId,
-              onSelect: _openPerson,
-              onRefresh: _load,
+    return TreeView(
+      allPeople: people,
+      people: visible,
+      currentUserPersonId: rootId,
+      selectedPersonId: _selectedPersonId,
+      selectedGeneration: generation,
+      filter: _treeFilter.within(people, AppLocalizations.of(context)),
+      onGenerationChanged: (gen) => setState(() => _generation = gen),
+      onFilterChanged: (next) => setState(() => _treeFilter = next),
+      onSelect: _openPerson,
+      onAddRelative: people.isEmpty
+          ? null
+          : () => showAddRelativeSheet(
+              context,
+              targetPersonId:
+                  _selectedPersonId ?? tree.tree?.rootPersonId ?? people.first.id,
             ),
-          ),
-        ),
-        // Below the tree rather than over it, so that it never hides a card.
-        if (people.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 12, 8),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: _AddRelativePillButton(
-                onPressed: () => showAddRelativeSheet(
-                  context,
-                  targetPersonId: tree.tree?.rootPersonId ?? people.first.id,
-                ),
-              ),
-            ),
-          ),
-      ],
+      onRefresh: _load,
     );
   }
 
@@ -303,183 +337,6 @@ class _HomeScreenState extends State<HomeScreen> {
           label: Text(label),
         ),
     ],
-  );
-
-  Widget _generationFilter(Map<int, int> counts, int total, int? selected) {
-    final l10n = AppLocalizations.of(context);
-    final generations = counts.keys.toList()..sort();
-    return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: 1.25,
-      child: SizedBox(
-        height: 52,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          children: [
-            for (final g in [null, ...generations])
-              _GenerationFilterPill(
-                label: g == null
-                    ? l10n.allCount(total)
-                    : l10n.genCount(g, counts[g]!),
-                selected: g == selected,
-                showCheckmark: g == selected,
-                onTap: () => setState(() => _generation = g),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _GenerationFilterPill extends StatelessWidget {
-  const _GenerationFilterPill({
-    required this.label,
-    required this.selected,
-    required this.showCheckmark,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final bool showCheckmark;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 3),
-      child: AnimatedScale(
-        duration: const Duration(milliseconds: 180),
-        scale: selected ? 1.03 : 1.0,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(22),
-            onTap: onTap,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              decoration: BoxDecoration(
-                gradient: selected ? Brand.emeraldGradient : null,
-                color: selected ? null : Colors.white,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: selected ? Brand.emerald : const Color(0xFFD6E5DD),
-                  width: 1.1,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: selected
-                        ? const Color(0x33059669)
-                        : const Color(0x100B3B36),
-                    blurRadius: selected ? 10 : 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (showCheckmark) ...[
-                    const Icon(
-                      Icons.check_rounded,
-                      size: 15,
-                      color: Colors.white,
-                    ),
-                    const SizedBox(width: 5),
-                  ],
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: selected ? Colors.white : Brand.navy,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AddRelativePillButton extends StatefulWidget {
-  const _AddRelativePillButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  State<_AddRelativePillButton> createState() => _AddRelativePillButtonState();
-}
-
-class _AddRelativePillButtonState extends State<_AddRelativePillButton> {
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
-    maxScaleFactor: 1.25,
-    child: GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) => setState(() => _pressed = false),
-      onTapCancel: () => setState(() => _pressed = false),
-      child: AnimatedScale(
-        scale: _pressed ? 0.94 : 1.0,
-        duration: const Duration(milliseconds: 120),
-        curve: Curves.easeOut,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: Brand.emeraldGradient,
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: const Color(0x66A7F3D0), width: 1.1),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x45059669),
-                blurRadius: 16,
-                offset: Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(28),
-              onTap: widget.onPressed,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.person_add_alt_1_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        AppLocalizations.of(context).addRelative,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
   );
 }
 

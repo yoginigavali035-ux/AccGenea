@@ -21,16 +21,6 @@ class AuthController extends ChangeNotifier {
   AuthStatus status = AuthStatus.loading;
   AuthUser? user;
 
-  /// Contact and origin location details entered during registration so
-  /// Onboarding can pre-fill them when creating the user's self profile.
-  String pendingContactNumber = '';
-  String pendingCurrentAddress = '';
-  String pendingState = '';
-  String pendingRegion = '';
-  String pendingDistrict = '';
-  String pendingTaluka = '';
-  String pendingNativeVillage = '';
-
   /// Why the session could not be checked or has ended.
   String? error;
   bool sessionExpired = false;
@@ -65,21 +55,58 @@ class AuthController extends ChangeNotifier {
   Future<void> login(String email, String password) async =>
       _set(await _repository.login(email, password));
 
+  Future<int> sendLoginOtp({
+    String? email,
+    String? countryCode,
+    String? mobileNumber,
+    required String password,
+  }) => _repository.loginSendOtp(
+    email: email,
+    countryCode: countryCode,
+    mobileNumber: mobileNumber,
+    password: password,
+  );
+
+  Future<void> verifyLoginOtp({
+    String? email,
+    String? countryCode,
+    String? mobileNumber,
+    required String otp,
+  }) async {
+    final signedIn = await _repository.verifyLoginOtp(
+      email: email,
+      countryCode: countryCode,
+      mobileNumber: mobileNumber,
+      otp: otp,
+    );
+    _set(signedIn);
+  }
+
   Future<void> register(String email, String password) async =>
       _set(await _repository.register(email, password));
 
   Future<int> sendRegistrationOtp({
-    required String email,
+    String? email,
+    String? countryCode,
+    String? mobileNumber,
     required String name,
-  }) => _repository.sendOtp(purpose: 'register', email: email, name: name);
+    String? otpChannel,
+  }) => _repository.sendOtp(
+    purpose: 'register',
+    email: email,
+    countryCode: countryCode,
+    mobileNumber: mobileNumber,
+    name: name,
+    otpChannel: otpChannel,
+  );
 
   Future<void> verifyRegistrationOtp({
-    required String email,
+    String? email,
+    String? countryCode,
+    String? mobileNumber,
     required String otp,
     required String name,
     required String password,
-    String contactNumber = '',
-    String currentAddress = '',
     String state = '',
     String region = '',
     String district = '',
@@ -88,24 +115,17 @@ class AuthController extends ChangeNotifier {
   }) async {
     final created = await _repository.verifyRegisterOtp(
       email: email,
+      countryCode: countryCode,
+      mobileNumber: mobileNumber,
       otp: otp,
       name: name,
       password: password,
-      contactNumber: contactNumber,
-      currentAddress: currentAddress,
       state: state,
       region: region,
       district: district,
       taluka: taluka,
       nativeVillage: nativeVillage,
     );
-    pendingContactNumber = contactNumber.trim();
-    pendingCurrentAddress = currentAddress.trim();
-    pendingState = state.trim();
-    pendingRegion = region.trim();
-    pendingDistrict = district.trim();
-    pendingTaluka = taluka.trim();
-    pendingNativeVillage = nativeVillage.trim();
     _set(created);
   }
 
@@ -124,13 +144,6 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<void> _endSession([String? reason, bool expired = false]) async {
-    pendingContactNumber = '';
-    pendingCurrentAddress = '';
-    pendingState = '';
-    pendingRegion = '';
-    pendingDistrict = '';
-    pendingTaluka = '';
-    pendingNativeVillage = '';
     await _api.clearSession();
     _set(null, reason, expired);
   }

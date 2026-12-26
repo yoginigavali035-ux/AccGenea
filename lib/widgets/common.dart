@@ -614,24 +614,33 @@ class YouBadge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
     decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Color(0xFFE08A00), Brand.youBadge],
-      ),
+      color: Brand.tealDeep,
       borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: Brand.gold.withValues(alpha: 0.75), width: 0.8),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x26064E46),
+          blurRadius: 4,
+          offset: Offset(0, 1),
+        ),
+      ],
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const CrownIcon(),
+        const Icon(
+          Icons.workspace_premium_rounded,
+          size: 12,
+          color: Brand.goldBright,
+        ),
         const SizedBox(width: 4),
         Text(
-          AppLocalizations.of(context).youBadge,
+          AppLocalizations.of(context).youBadge.toUpperCase(),
           style: const TextStyle(
-            fontSize: 11,
+            fontSize: 10.5,
             fontWeight: FontWeight.w800,
             color: Colors.white,
+            letterSpacing: 0.4,
           ),
         ),
       ],
@@ -941,6 +950,7 @@ List<ProfileInfoEntry> buildProfileInfoEntries(
   final optionalExtras = <(IconData, String, String?)>[
     if (lang.code != 'en')
       (Icons.translate_rounded, l10n.originalNameLabel, person.displayName),
+    (Icons.email_outlined, l10n.emailLabel, blankToNull(person.email)),
     (Icons.favorite_border_rounded, l10n.marriageDate, displayDate(person.marriageDate)),
     (Icons.event_note_outlined, l10n.deathDate, displayDate(person.deathDate)),
     (Icons.location_city_outlined, l10n.currentPlace, blankToNull(person.currentPlace)),

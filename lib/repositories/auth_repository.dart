@@ -12,52 +12,110 @@ class AuthRepository {
   Future<AuthUser> login(String email, String password) =>
       _authenticate('/api/auth/login', email, password);
 
-  /// Sends a 6-digit OTP to [email] (for `register`, `login`, or
-  /// `forgot_password`) and returns the resend cooldown in seconds.
+  /// Sends a 6-digit OTP to [email] or WhatsApp ([countryCode] + [mobileNumber]).
   Future<int> sendOtp({
     required String purpose,
-    required String email,
+    String? email,
+    String? countryCode,
+    String? mobileNumber,
     String? name,
+    String? otpChannel,
   }) async {
     final trimmedName = name?.trim() ?? '';
+    final trimmedEmail = email?.trim() ?? '';
+    final trimmedCountry = countryCode?.trim() ?? '';
+    final trimmedMobile = mobileNumber?.trim() ?? '';
+    final trimmedChannel = otpChannel?.trim() ?? '';
     final json = await _api.post(
       '/api/auth/otp/send',
       body: {
         'purpose': purpose,
-        'email': email.trim(),
+        if (trimmedEmail.isNotEmpty) 'email': trimmedEmail,
+        if (trimmedCountry.isNotEmpty) 'countryCode': trimmedCountry,
+        if (trimmedMobile.isNotEmpty) 'mobileNumber': trimmedMobile,
         if (trimmedName.isNotEmpty) 'name': trimmedName,
+        if (trimmedChannel.isNotEmpty) 'otpChannel': trimmedChannel,
       },
       authenticated: false,
     );
     return (json['cooldownSeconds'] as num?)?.toInt() ?? 30;
   }
 
-  /// Verifies the 6-digit registration [otp] and creates the account.
+  /// Verifies email or WhatsApp + password and triggers a 6-digit login OTP.
+  Future<int> loginSendOtp({
+    String? email,
+    String? countryCode,
+    String? mobileNumber,
+    required String password,
+  }) async {
+    final trimmedEmail = email?.trim() ?? '';
+    final trimmedCountry = countryCode?.trim() ?? '';
+    final trimmedMobile = mobileNumber?.trim() ?? '';
+    final json = await _api.post(
+      '/api/auth/login/send-otp',
+      body: {
+        if (trimmedEmail.isNotEmpty) 'email': trimmedEmail,
+        if (trimmedCountry.isNotEmpty) 'countryCode': trimmedCountry,
+        if (trimmedMobile.isNotEmpty) 'mobileNumber': trimmedMobile,
+        'password': password,
+      },
+      authenticated: false,
+    );
+    return (json['cooldownSeconds'] as num?)?.toInt() ?? 30;
+  }
+
+  /// Verifies the 6-digit login OTP and signs in.
+  Future<AuthUser> verifyLoginOtp({
+    String? email,
+    String? countryCode,
+    String? mobileNumber,
+    required String otp,
+  }) async {
+    final trimmedEmail = email?.trim() ?? '';
+    final trimmedCountry = countryCode?.trim() ?? '';
+    final trimmedMobile = mobileNumber?.trim() ?? '';
+    final json = await _api.post(
+      '/api/auth/otp/verify',
+      body: {
+        'purpose': 'login',
+        if (trimmedEmail.isNotEmpty) 'email': trimmedEmail,
+        if (trimmedCountry.isNotEmpty) 'countryCode': trimmedCountry,
+        if (trimmedMobile.isNotEmpty) 'mobileNumber': trimmedMobile,
+        'otp': otp.trim(),
+      },
+      authenticated: false,
+    );
+    return AuthUser.fromJson(json['user'] as Json);
+  }
+
+  /// Verifies the 6-digit registration [otp] and creates the account using the
+  /// backend registration contract (Email or WhatsApp OTP).
   Future<AuthUser> verifyRegisterOtp({
-    required String email,
+    String? email,
+    String? countryCode,
+    String? mobileNumber,
     required String otp,
     required String name,
     required String password,
-    String contactNumber = '',
-    String currentAddress = '',
     String state = '',
     String region = '',
     String district = '',
     String taluka = '',
     String nativeVillage = '',
   }) async {
+    final trimmedEmail = email?.trim() ?? '';
+    final trimmedCountry = countryCode?.trim() ?? '';
+    final trimmedMobile = mobileNumber?.trim() ?? '';
     final json = await _api.post(
       '/api/auth/otp/verify',
       body: {
         'purpose': 'register',
-        'email': email.trim(),
+        if (trimmedEmail.isNotEmpty) 'email': trimmedEmail,
+        if (trimmedCountry.isNotEmpty) 'countryCode': trimmedCountry,
+        if (trimmedMobile.isNotEmpty) 'mobileNumber': trimmedMobile,
         'otp': otp.trim(),
         'name': name.trim(),
         'password': password,
-        if (contactNumber.trim().isNotEmpty)
-          'contactNumber': contactNumber.trim(),
-        if (currentAddress.trim().isNotEmpty)
-          'currentAddress': currentAddress.trim(),
         if (state.trim().isNotEmpty) 'state': state.trim(),
         if (region.trim().isNotEmpty) 'region': region.trim(),
         if (district.trim().isNotEmpty) 'district': district.trim(),

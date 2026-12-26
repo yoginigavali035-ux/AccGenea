@@ -1041,6 +1041,76 @@ class AppLocalizationsBn extends AppLocalizations {
       'Could not open the phone dialer on this device.';
 
   @override
+  String get emailOrWhatsappLabel => 'Email / WhatsApp Number *';
+
+  @override
+  String get emailOrWhatsappHint => 'email or whatsapp number';
+
+  @override
+  String get invalidContactOrEmailError =>
+      'Please enter a valid Email or WhatsApp number.';
+
+  @override
+  String get registerContactSubtitle =>
+      'Enter your Email or WhatsApp number to receive a 6-digit OTP and set your password.';
+
+  @override
+  String loginOtpNotice(String target) {
+    return 'Enter the 6-digit OTP sent to $target.';
+  }
+
+  @override
+  String get verifyOtpAndSignIn => 'Verify OTP & Sign in';
+
+  @override
+  String get confirmServerSaveError =>
+      'Unable to confirm saved contact details from the server. Please try again.';
+
+  @override
+  String get zoomOut => 'Zoom out';
+
+  @override
+  String get zoomIn => 'Zoom in';
+
+  @override
+  String get fitAll => 'Fit All';
+
+  @override
+  String get centerOnMe => 'Center on Me';
+
+  @override
+  String get layoutLabel => 'Layout';
+
+  @override
+  String get filtersLabel => 'Filters';
+
+  @override
+  String get treeLayoutHierarchy => 'Family Tree Diagram';
+
+  @override
+  String get treeLayoutHierarchyDesc =>
+      'Interactive generation tree with zoom & branches';
+
+  @override
+  String get treeLayoutBranches => 'Vertical Generation View';
+
+  @override
+  String get treeLayoutBranchesDesc =>
+      'Stacked generation cards with branch lines';
+
+  @override
+  String get resetFilters => 'Reset filters';
+
+  @override
+  String get applyFilters => 'Apply';
+
+  @override
+  String get relationshipsHeading => 'Relationships';
+
+  @override
+  String get selfRelationLabel => 'Self';
+
+  @override
   String get privacyPolicy => 'Privacy policy';
 
   @override
