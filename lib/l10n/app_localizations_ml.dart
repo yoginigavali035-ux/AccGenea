@@ -1055,15 +1055,11 @@ class AppLocalizationsMl extends AppLocalizations {
   String get deleteAccount => 'Delete account';
 
   @override
-  String deleteAccountBody(String email) {
-    return 'You can ask for your AccGenea account and your personal data to be deleted permanently. Send the request by email to $email. Once it is verified, the account is deleted and you can no longer sign in.';
-  }
+  String get deleteAccountBody =>
+      'Your AccGenea account will be deleted permanently and you will be signed out. If you are the only member of your family tree, the tree and all its records are deleted too. If the tree has other members, its records stay in the tree. This cannot be undone.';
 
   @override
-  String get webPage => 'Web page';
-
-  @override
-  String get sendRequest => 'Send request';
+  String get accountDeleted => 'Your account has been deleted.';
 
   @override
   String couldNotOpen(String address) {

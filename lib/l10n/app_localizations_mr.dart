@@ -1048,15 +1048,11 @@ class AppLocalizationsMr extends AppLocalizations {
   String get deleteAccount => 'खाते हटवा';
 
   @override
-  String deleteAccountBody(String email) {
-    return 'तुम्ही तुमचे AccGenea खाते आणि तुमची वैयक्तिक माहिती कायमची हटवण्याची विनंती करू शकता. विनंती $email वर ईमेलने पाठवा. पडताळणी झाल्यावर खाते हटवले जाईल आणि तुम्ही साइन इन करू शकणार नाही.';
-  }
+  String get deleteAccountBody =>
+      'तुमचे AccGenea खाते कायमचे हटवले जाईल आणि तुम्ही साइन आउट व्हाल. तुम्ही तुमच्या वंशवृक्षाचे एकमेव सदस्य असाल, तर वृक्ष आणि त्यातील सर्व नोंदीही हटवल्या जातील. वृक्षात इतर सदस्य असतील, तर त्यातील नोंदी तशाच राहतील. हे पूर्ववत करता येणार नाही.';
 
   @override
-  String get webPage => 'वेब पेज';
-
-  @override
-  String get sendRequest => 'विनंती पाठवा';
+  String get accountDeleted => 'तुमचे खाते हटवले आहे.';
 
   @override
   String couldNotOpen(String address) {

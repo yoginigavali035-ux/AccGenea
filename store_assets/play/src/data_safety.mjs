@@ -18,7 +18,7 @@ const want = new Map([
   ['PSL_DATA_COLLECTION_COLLECTS_PERSONAL_DATA,', 'true'],
   ['PSL_DATA_COLLECTION_ENCRYPTED_IN_TRANSIT,', 'true'],
   ['PSL_SUPPORTED_ACCOUNT_CREATION_METHODS,PSL_ACM_USER_ID_PASSWORD', 'true'],
-  ['PSL_ACCOUNT_DELETION_URL,', 'https://acczite.in/account-deletion'],
+  ['PSL_ACCOUNT_DELETION_URL,', 'https://genealogy.acczite.com/account-delete'],
   ['PSL_SUPPORT_DATA_DELETION_BY_USER,DATA_DELETION_NO', 'true'],
   ['PSL_HAS_OUTSIDE_APP_ACCOUNTS,', 'false'],
 ]);

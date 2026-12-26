@@ -14,12 +14,10 @@ Package name: **`com.acczite.accgenea`** (permanent after the first upload).
 
 ## Before sending for review
 
-- **Privacy policy:** `https://acczite.in/privacy-policy` is a general policy. Check and publish
-  `store_assets/play/privacy-policy-draft.html` as an AccGenea policy, then use its
-  address in Play Console and in `lib/widgets/account_policy_links.dart`.
-- **Account deletion:** the web page given to Play must name AccGenea and its deletion steps.
-  Add it to `https://acczite.in/account-deletion`. The server has no deletion endpoint, so
-  someone must handle the emails sent to support@bizunite.in.
+- **Privacy policy:** `https://genealogy.acczite.com/privacy-policy` (also in
+  `lib/widgets/account_policy_links.dart`). It must name AccGenea and mention photos.
+- **Account deletion:** `https://genealogy.acczite.com/account-delete`. It must name AccGenea.
+  In the app, Delete account calls `DELETE /api/auth/account` and signs the user out.
 - **Reviewer login:** give a working email and password for an account that already has a tree.
   Reviewers cannot receive the sign-up code.
 - **New personal developer accounts** may need a closed test before production; Play Console shows this.

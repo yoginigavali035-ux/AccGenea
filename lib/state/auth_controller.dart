@@ -123,6 +123,12 @@ class AuthController extends ChangeNotifier {
     await _endSession();
   }
 
+  /// Deletes the account on the server. The session is kept until
+  /// [endDeletedSession], so the caller can close its dialog first.
+  Future<void> deleteAccount() => _repository.deleteAccount();
+
+  Future<void> endDeletedSession() => _endSession();
+
   Future<void> _endSession([String? reason, bool expired = false]) async {
     pendingContactNumber = '';
     pendingCurrentAddress = '';

@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/api_exception.dart';
 import '../core/theme.dart';
 import '../l10n/app_localizations.dart';
+import '../state/auth_controller.dart';
 
-const privacyPolicyUrl = 'https://acczite.in/privacy-policy';
-const accountDeletionUrl = 'https://acczite.in/account-deletion';
-const supportEmail = 'support@bizunite.in';
+const privacyPolicyUrl = 'https://genealogy.acczite.com/privacy-policy';
 
 /// Test seam for the links below.
 @visibleForTesting
@@ -47,7 +48,7 @@ class AccountPolicyLinks extends StatelessWidget {
         if (email != null)
           TextButton(
             style: style,
-            onPressed: () => _requestDeletion(context, email!),
+            onPressed: () => _confirmDeletion(context, email!),
             child: Text(l10n.deleteAccount),
           ),
       ],
@@ -68,53 +69,100 @@ Future<void> _open(BuildContext context, Uri uri, String failure) async {
   if (!opened) messenger.showSnackBar(SnackBar(content: Text(failure)));
 }
 
-/// The server has no deletion endpoint, so the request goes by email.
-Future<void> _requestDeletion(BuildContext context, String email) async {
-  final l10n = AppLocalizations.of(context);
-  final send = await showDialog<bool>(
+Future<void> _confirmDeletion(BuildContext context, String email) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final message = AppLocalizations.of(context).accountDeleted;
+  final deleted = await showDialog<bool>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
-      scrollable: true,
-      title: Text(l10n.deleteAccount),
-      content: Text(l10n.deleteAccountBody(supportEmail)),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(),
-          child: Text(l10n.cancel),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: Text(l10n.webPage),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFFC81E1E),
-            foregroundColor: Colors.white,
-          ),
-          onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: Text(l10n.sendRequest),
-        ),
-      ],
-    ),
+    barrierDismissible: false,
+    builder: (_) => _DeleteAccountDialog(email: email),
   );
-  if (send == null || !context.mounted) return;
-  if (!send) {
-    await _open(
-      context,
-      Uri.parse(accountDeletionUrl),
-      l10n.couldNotOpen(accountDeletionUrl),
-    );
-    return;
+  if (deleted == true) {
+    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
-  // Written in English, for the support team. Encoded by hand because
-  // Uri.queryParameters writes spaces as "+", which mail apps show.
-  final subject = Uri.encodeComponent('AccGenea account deletion request');
-  final body = Uri.encodeComponent(
-    'Please delete my AccGenea account and its data.\n\nAccount email: $email\n',
-  );
-  await _open(
-    context,
-    Uri.parse('mailto:$supportEmail?subject=$subject&body=$body'),
-    l10n.couldNotOpen(supportEmail),
-  );
+}
+
+class _DeleteAccountDialog extends StatefulWidget {
+  const _DeleteAccountDialog({required this.email});
+
+  final String email;
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _delete() async {
+    final auth = context.read<AuthController>();
+    final navigator = Navigator.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await auth.deleteAccount();
+    } on ApiException catch (e) {
+      // An expired session closes this dialog and shows the sign-in screen.
+      if (!mounted || e.isUnauthorized) return;
+      setState(() {
+        _busy = false;
+        _error = e.message;
+      });
+      return;
+    }
+    if (mounted) navigator.pop(true);
+    // Also closes the account menu, before the sign-in screen takes over.
+    await auth.endDeletedSession();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    const red = Color(0xFFC81E1E);
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        scrollable: true,
+        title: Text(l10n.deleteAccount),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              widget.email,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            Text(l10n.deleteAccountBody),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(_error!, style: const TextStyle(color: red)),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: _busy ? null : _delete,
+            child: _busy
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(l10n.deleteAccount),
+          ),
+        ],
+      ),
+    );
+  }
 }

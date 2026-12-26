@@ -88,5 +88,8 @@ class AuthRepository {
     return AuthUser.fromJson(json['user'] as Json);
   }
 
+  /// Permanently deletes the signed-in account on the server.
+  Future<void> deleteAccount() => _api.delete('/api/auth/account');
+
   Future<void> logout() => _api.post('/api/auth/logout', authenticated: false);
 }

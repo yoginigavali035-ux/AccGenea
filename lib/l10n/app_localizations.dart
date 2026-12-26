@@ -1994,20 +1994,14 @@ abstract class AppLocalizations {
   /// No description provided for @deleteAccountBody.
   ///
   /// In en, this message translates to:
-  /// **'You can ask for your AccGenea account and your personal data to be deleted permanently. Send the request by email to {email}. Once it is verified, the account is deleted and you can no longer sign in.'**
-  String deleteAccountBody(String email);
+  /// **'Your AccGenea account will be deleted permanently and you will be signed out. If you are the only member of your family tree, the tree and all its records are deleted too. If the tree has other members, its records stay in the tree. This cannot be undone.'**
+  String get deleteAccountBody;
 
-  /// No description provided for @webPage.
+  /// No description provided for @accountDeleted.
   ///
   /// In en, this message translates to:
-  /// **'Web page'**
-  String get webPage;
-
-  /// No description provided for @sendRequest.
-  ///
-  /// In en, this message translates to:
-  /// **'Send request'**
-  String get sendRequest;
+  /// **'Your account has been deleted.'**
+  String get accountDeleted;
 
   /// No description provided for @couldNotOpen.
   ///
