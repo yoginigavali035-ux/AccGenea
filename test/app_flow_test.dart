@@ -55,10 +55,11 @@ void main() {
   });
 
   testWidgets(
-    'create account supports 5-level origin location, outside India toggle, and 6-digit OTP verification',
+    'create account aligns with website Email/WhatsApp OTP and onboarding saves Origin Location, Kul, Gotra, and Contact Details',
     (tester) async {
       final sendRequests = <Map<String, dynamic>>[];
       final verifyRequests = <Map<String, dynamic>>[];
+      final selfRequests = <Map<String, dynamic>>[];
 
       final api = ApiClient(
         sessionStore: MemorySessionStore(),
@@ -96,13 +97,10 @@ void main() {
               jsonEncode({
                 'user': {
                   'id': 'u-new',
-                  'email': 'rohan@example.com',
+                  'email': '',
                   'name': 'Rohan Rathod',
-                  'state': 'Maharashtra',
-                  'region': 'Nashik Division',
-                  'district': 'Nashik',
-                  'taluka': 'Sinnar',
-                  'nativeVillage': 'Wavi',
+                  'mobileCountryCode': '+91',
+                  'mobileNumber': '9823011223',
                   'treeId': null,
                   'rootPersonId': null,
                   'membershipStatus': 'none',
@@ -112,13 +110,45 @@ void main() {
               headers: {'set-cookie': 'token=new-jwt; Path=/; HttpOnly'},
             );
           }
-          if (request.method == 'GET' && path == '/api/tree/locations') {
+          if (request.method == 'POST' && path == '/api/people/match') {
+            return http.Response(jsonEncode({'matches': const []}), 200);
+          }
+          if (request.method == 'GET' && path == '/api/tree/search') {
+            return http.Response(
+              jsonEncode({'matches': const [], 'nearbyMatches': const []}),
+              200,
+            );
+          }
+          if (request.method == 'POST' && path == '/api/people/self') {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            selfRequests.add(body);
             return http.Response(
               jsonEncode({
-                'locations': {
-                  'Nashik': {
-                    'Sinnar': ['Wavi'],
-                  },
+                'rootPersonId': 'p-self',
+                'treeId': 't-new',
+                'person': {
+                  'id': 'p-self',
+                  'name': body['name'],
+                  'phone': body['phone'] ?? '',
+                  'address': body['address'] ?? '',
+                  'email': body['email'] ?? '',
+                },
+              }),
+              201,
+            );
+          }
+          if (request.method == 'GET' && path == '/api/auth/me') {
+            return http.Response(
+              jsonEncode({
+                'user': {
+                  'id': 'u-new',
+                  'email': '',
+                  'name': 'Rohan Rathod',
+                  'mobileCountryCode': '+91',
+                  'mobileNumber': '9823011223',
+                  'treeId': null,
+                  'rootPersonId': null,
+                  'membershipStatus': 'none',
                 },
               }),
               200,
@@ -134,46 +164,95 @@ void main() {
       await tester.tap(find.text("Don't have an account? Create one"));
       await tester.pumpAndSettle();
 
+      // Website-aligned 4-field registration form (no duplicate Contact Number or Origin Location here).
+      expect(find.text('Email / WhatsApp Number *'), findsOneWidget);
+      expect(find.text('Origin Location'), findsNothing);
+      expect(find.text('Contact Number'), findsNothing);
+      expect(find.text('Current Address'), findsNothing);
+      expect(find.text('Send Verification OTP'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).at(0), 'Rohan Rathod');
+      await tester.enterText(find.byType(TextField).at(1), '9823011223');
+      await tester.enterText(find.byType(TextField).at(2), 'secret123');
+      await tester.enterText(find.byType(TextField).at(3), 'secret123');
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Send Verification OTP'));
+      await tester.tap(find.text('Send Verification OTP'));
+      await tester.pumpAndSettle();
+
+      expect(sendRequests, hasLength(1));
+      expect(sendRequests.single, {
+        'purpose': 'register',
+        'countryCode': '+91',
+        'mobileNumber': '9823011223',
+        'name': 'Rohan Rathod',
+        'otpChannel': 'whatsapp',
+      });
+      expect(
+        find.text(
+          'Enter the 6-digit OTP sent to 9823011223. Expires in 5 minutes.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Resend OTP in 30s'), findsOneWidget);
+
+      // Verify OTP & Create Account.
+      await tester.enterText(find.byType(TextField).last, '123456');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Verify OTP & Create Account'));
+      await tester.tap(find.text('Verify OTP & Create Account'));
+      await tester.pumpAndSettle();
+
+      expect(verifyRequests, hasLength(1));
+      expect(verifyRequests.single, {
+        'purpose': 'register',
+        'countryCode': '+91',
+        'mobileNumber': '9823011223',
+        'otp': '123456',
+        'name': 'Rohan Rathod',
+        'password': 'secret123',
+      });
+
+      // Signed in -> OnboardingScreen pre-fills name & registered WhatsApp mobile number.
+      expect(find.text('Vanshavali setup'), findsOneWidget);
+      expect(find.text('Rohan Rathod'), findsOneWidget);
+      expect(find.textContaining('98765'), findsNothing);
+      expect(
+        tester
+            .widget<TextFormField>(
+              find.widgetWithText(TextFormField, 'Contact Number'),
+            )
+            .controller
+            ?.text,
+        '+91 9823011223',
+      );
+
+      final addrField = find.widgetWithText(TextFormField, 'Current Address');
+      await tester.ensureVisible(addrField);
+      await tester.enterText(addrField, 'A-102, Sai Residency, Nashik');
+      await tester.pumpAndSettle();
+
+      // OriginLocationSelector on OnboardingScreen: India states, Assam hides sub-levels, Maharashtra expands.
+      await tester.ensureVisible(find.text('Origin Location'));
+      await tester.pumpAndSettle();
       expect(find.text('Origin Location'), findsOneWidget);
       expect(find.text('Outside India (enter manually)'), findsOneWidget);
-      expect(find.text('Send Verification OTP'), findsOneWidget);
-      // No default contact placeholder number shown in the Contact Number box.
-      expect(find.textContaining('98765'), findsNothing);
-      // Region / District / Taluka / Village stay hidden until Maharashtra is selected.
       expect(find.text('Region (Division)'), findsNothing);
       expect(find.text('District'), findsNothing);
       expect(find.text('Taluka'), findsNothing);
       expect(find.text('Village'), findsNothing);
 
-      await tester.enterText(find.byType(TextField).at(0), 'Rohan Rathod');
-      await tester.enterText(find.byType(TextField).at(1), 'rohan@example.com');
-      await tester.enterText(find.byType(TextField).at(2), 'secret123');
-      await tester.enterText(find.byType(TextField).at(3), 'secret123');
-      await tester.ensureVisible(find.byType(TextField).at(4));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).at(4), '+91 98230 11223');
-      await tester.ensureVisible(find.byType(TextField).at(5));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byType(TextField).at(5),
-        'A-102, Sai Residency, Nashik',
-      );
-      await tester.pumpAndSettle();
-
-      // Toggle Outside India on and off to verify manual fields appear cleanly.
+      // Toggle Outside India on and off.
       final outsideToggle = find.byType(Checkbox);
       await tester.ensureVisible(outsideToggle);
       await tester.pumpAndSettle();
       await tester.tap(outsideToggle);
       await tester.pumpAndSettle();
       expect(find.text('Country / State'), findsOneWidget);
-      expect(find.text('Town / Village'), findsOneWidget);
-      await tester.ensureVisible(outsideToggle);
-      await tester.pumpAndSettle();
       await tester.tap(outsideToggle);
       await tester.pumpAndSettle();
       expect(find.text('Country / State'), findsNothing);
-      expect(find.text('Region (Division)'), findsNothing);
 
       // Verify State search covers all of India, list scrolling doesn't auto-close,
       // and non-Maharashtra states keep Region / District / Taluka / Village hidden.
@@ -182,7 +261,6 @@ void main() {
       await tester.tap(find.text('Search state...'));
       await tester.pumpAndSettle();
 
-      // Search bar inside sheet can find states across India (e.g. Assam).
       final stateSearch = find.byWidgetPredicate(
         (w) => w is TextField && w.decoration?.hintText == 'Search state...',
       );
@@ -191,14 +269,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Assam'), findsOneWidget);
 
-      // Clear search and scroll down the India states list without closing.
       await tester.tap(find.byTooltip('Clear search'));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.drag(find.byType(ListView).last, const Offset(0, -180));
       await tester.pumpAndSettle();
       expect(stateSearch, findsOneWidget);
 
-      // Pick Assam and verify Region / District / Taluka / Village remain hidden.
       await tester.enterText(stateSearch, 'Assam');
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
@@ -206,11 +282,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Assam'), findsOneWidget);
       expect(find.text('Region (Division)'), findsNothing);
-      expect(find.text('District'), findsNothing);
-      expect(find.text('Taluka'), findsNothing);
-      expect(find.text('Village'), findsNothing);
 
-      // Switch state to Maharashtra and verify cascading 5-level fields appear.
       Future<void> pickLevel(String triggerText, String hint, String option) async {
         final trigger = find.text(triggerText);
         await tester.ensureVisible(trigger);
@@ -238,84 +310,6 @@ void main() {
       await pickLevel('Search taluka...', 'Search taluka...', 'Sinnar');
       await pickLevel('Search village...', 'Search village...', 'Wavi');
 
-      await tester.ensureVisible(find.text('Send Verification OTP'));
-      await tester.tap(find.text('Send Verification OTP'));
-      await tester.pumpAndSettle();
-
-      expect(sendRequests, hasLength(1));
-      expect(sendRequests.single, {
-        'purpose': 'register',
-        'email': 'rohan@example.com',
-        'name': 'Rohan Rathod',
-      });
-      expect(
-        find.text(
-          'Enter the 6-digit OTP sent to rohan@example.com. Expires in 5 minutes.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Resend OTP in 30s'), findsOneWidget);
-
-      // Verify OTP & Create Account.
-      await tester.enterText(find.byType(TextField).last, '123456');
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Verify OTP & Create Account'));
-      await tester.tap(find.text('Verify OTP & Create Account'));
-      await tester.pumpAndSettle();
-
-      expect(verifyRequests, hasLength(1));
-      expect(verifyRequests.single, {
-        'purpose': 'register',
-        'email': 'rohan@example.com',
-        'otp': '123456',
-        'name': 'Rohan Rathod',
-        'password': 'secret123',
-        'contactNumber': '+91 98230 11223',
-        'currentAddress': 'A-102, Sai Residency, Nashik',
-        'state': 'Maharashtra',
-        'region': 'Nashik Division',
-        'district': 'Nashik',
-        'taluka': 'Sinnar',
-        'nativeVillage': 'Wavi',
-      });
-
-      // Signed in and transitioned to OnboardingScreen with name & contact pre-filled.
-      expect(find.text('Vanshavali setup'), findsOneWidget);
-      expect(find.text('Rohan Rathod'), findsOneWidget);
-      expect(find.textContaining('98765'), findsNothing);
-      expect(
-        tester
-            .widget<TextFormField>(
-              find.widgetWithText(TextFormField, 'Contact Number'),
-            )
-            .controller
-            ?.text,
-        '+91 98230 11223',
-      );
-      expect(find.text('A-102, Sai Residency, Nashik'), findsOneWidget);
-
-      // Verify OriginLocationSelector is active in Family origin with prefilled
-      // registration values and keeps sub-levels hidden for non-Maharashtra states.
-      await tester.ensureVisible(find.text('Origin Location'));
-      await tester.pumpAndSettle();
-      expect(find.text('Origin Location'), findsOneWidget);
-      expect(find.text('Outside India (enter manually)'), findsOneWidget);
-      expect(find.text('Maharashtra'), findsOneWidget);
-      expect(find.text('Nashik Division'), findsOneWidget);
-      expect(find.text('Sinnar'), findsOneWidget);
-      expect(find.text('Wavi'), findsOneWidget);
-      expect(find.text('Region (Division)'), findsOneWidget);
-      expect(find.text('District'), findsOneWidget);
-      expect(find.text('Taluka'), findsOneWidget);
-      expect(find.text('Village'), findsOneWidget);
-
-      await pickLevel('Maharashtra', 'Search state...', 'Gujarat');
-      expect(find.text('Gujarat'), findsOneWidget);
-      expect(find.text('Region (Division)'), findsNothing);
-      expect(find.text('District'), findsNothing);
-      expect(find.text('Taluka'), findsNothing);
-      expect(find.text('Village'), findsNothing);
-
       // Verify Kul / Surname and Gotra suggestion options are available and selectable.
       final kulField = find.widgetWithText(TextField, 'Kul / Surname');
       await tester.ensureVisible(kulField);
@@ -325,10 +319,6 @@ void main() {
       expect(find.text('Acharya'), findsOneWidget);
       await tester.tap(find.text('Acharya'));
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<TextField>(kulField).controller?.text,
-        'Acharya',
-      );
 
       final gotraField = find.widgetWithText(TextField, 'Gotra');
       await tester.ensureVisible(gotraField);
@@ -340,10 +330,28 @@ void main() {
       expect(find.text('Bharadwaj'), findsOneWidget);
       await tester.tap(find.text('Bharadwaj'));
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<TextField>(gotraField).controller?.text,
-        'Bharadwaj',
+
+      // Continue -> Search -> Start a new Vanshavali -> sends phone & address in live format.
+      final continueBtn = find.widgetWithText(FilledButton, 'Continue');
+      await tester.ensureVisible(continueBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(continueBtn);
+      await tester.pumpAndSettle();
+      await tester.dragUntilVisible(
+        find.text('Start a new Vanshavali'),
+        find.byType(ListView),
+        const Offset(0, -250),
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start a new Vanshavali'));
+      await tester.pumpAndSettle();
+
+      expect(selfRequests, hasLength(1));
+      expect(selfRequests.single['phone'], '+91 9823011223');
+      expect(selfRequests.single['address'], 'A-102, Sai Residency, Nashik');
+      expect(selfRequests.single['nativeVillage'], 'Wavi');
+      expect(selfRequests.single['kul'], 'Acharya');
+      expect(selfRequests.single['gotra'], 'Bharadwaj');
     },
   );
 

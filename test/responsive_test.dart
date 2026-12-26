@@ -155,13 +155,15 @@ void main() {
       await tester.pumpAndSettle();
       final wide = size.width >= 600;
       expect(find.byType(NavigationRail), wide ? findsOneWidget : findsNothing);
-      expect(find.byType(MobileTreeView), wide ? findsNothing : findsOneWidget);
+      expect(find.byType(MobileTreeView), findsNothing);
 
-      // Desktop zoom controls are removed.
-      expect(find.byTooltip('Zoom in'), findsNothing);
-      expect(find.byTooltip('Zoom out'), findsNothing);
-      expect(find.byTooltip('Center on me'), findsNothing);
-      expect(find.byTooltip('Fit tree'), findsNothing);
+      // Redesigned tree zoom, Fit All, Center on Me, Layout, and Filter controls.
+      expect(find.byTooltip('Zoom in'), findsOneWidget);
+      expect(find.byTooltip('Zoom out'), findsOneWidget);
+      expect(find.byTooltip('Center on Me'), findsOneWidget);
+      expect(find.text('Fit All'), findsOneWidget);
+      expect(find.byTooltip('Layout'), findsOneWidget);
+      expect(find.byTooltip('Filters'), findsOneWidget);
 
       // Member details animated bottom sheet (tap a visible Gen 1 card).
       await tap(
@@ -171,7 +173,7 @@ void main() {
       await tap(find.byTooltip('Close'));
 
       if (!wide) {
-        await scrollThrough();
+        await tap(find.byTooltip('Center on Me'));
         expect(find.textContaining('Aarav Sharma'), findsOneWidget);
       }
 
@@ -223,7 +225,6 @@ void main() {
       await tap(find.text('Tree').last);
       await tap(find.text('Gen 1 (2)'));
       expect(find.textContaining('Aarav Sharma'), findsNothing);
-      if (!wide) expect(find.textContaining('1 child'), findsWidgets);
     });
   }
 

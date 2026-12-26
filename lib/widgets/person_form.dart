@@ -15,6 +15,7 @@ class PersonFormController {
       birthplace = TextEditingController(text: person?.birthplace),
       currentPlace = TextEditingController(text: person?.currentPlace),
       contactNumber = TextEditingController(text: person?.contactNumber),
+      email = TextEditingController(text: person?.email),
       currentAddress = TextEditingController(text: person?.currentAddress),
       nativeVillage = TextEditingController(text: person?.nativeVillage),
       kul = TextEditingController(text: person?.kul),
@@ -31,6 +32,7 @@ class PersonFormController {
   final TextEditingController birthplace;
   final TextEditingController currentPlace;
   final TextEditingController contactNumber;
+  final TextEditingController email;
   final TextEditingController currentAddress;
   final TextEditingController nativeVillage;
   final TextEditingController kul;
@@ -52,6 +54,7 @@ class PersonFormController {
     deathDate: deathDate,
     currentPlace: currentPlace.text,
     contactNumber: contactNumber.text,
+    email: email.text,
     currentAddress: currentAddress.text,
     nativeVillage: nativeVillage.text,
     kul: kul.text,
@@ -67,6 +70,7 @@ class PersonFormController {
       birthplace,
       currentPlace,
       contactNumber,
+      email,
       currentAddress,
       nativeVillage,
       kul,
@@ -179,6 +183,11 @@ class _PersonFormFieldsState extends State<PersonFormFields> {
           keyboardType: TextInputType.phone,
           decoration: InputDecoration(labelText: l10n.contactNumber),
           validator: (v) => validateContactNumber(v, l10n),
+        ),
+        TextFormField(
+          controller: c.email,
+          keyboardType: TextInputType.emailAddress,
+          decoration: InputDecoration(labelText: l10n.emailLabel),
         ),
         TextFormField(
           controller: c.currentAddress,

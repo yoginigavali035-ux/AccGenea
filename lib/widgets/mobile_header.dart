@@ -139,49 +139,69 @@ class MobileTreeHeader extends StatelessWidget {
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.15,
       child: Container(
-        padding: EdgeInsets.fromLTRB(10, topPadding + 8, 8, 12),
+        padding: EdgeInsets.fromLTRB(12, topPadding + 6, 8, 10),
         decoration: const BoxDecoration(
           gradient: Brand.headerGradient,
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(18)),
           boxShadow: [
             BoxShadow(
-              color: Color(0x280B3B36),
-              blurRadius: 14,
-              offset: Offset(0, 6),
+              color: Color(0x28064E46),
+              blurRadius: 12,
+              offset: Offset(0, 4),
             ),
           ],
         ),
         child: Row(
           children: [
-            const AppLogo(size: 46),
-            const SizedBox(width: 8),
+            const AppLogo(size: 42),
+            const SizedBox(width: 9),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    title,
-                    maxLines: 2,
+                    l10n.appName,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
+                      fontFamily: Brand.headingFont,
+                      fontFamilyFallback: Brand.fontFallbacks,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
                       color: Colors.white,
-                      height: 1.2,
+                      height: 1.15,
                     ),
                   ),
+                  const SizedBox(height: 1),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      l10n.familyTree,
-                      style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                        color: Brand.goldBright,
-                        height: 1.25,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (title.isNotEmpty && title != l10n.appName)
+                          Text(
+                            '$title ',
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              height: 1.2,
+                            ),
+                          ),
+                        Text(
+                          l10n.familyTree,
+                          maxLines: 1,
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                            color: Brand.goldBright,
+                            height: 1.2,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -657,21 +677,21 @@ class _MemberCountPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10, vertical: 5),
       decoration: BoxDecoration(
-        color: const Color(0xFF04403A),
+        color: const Color(0xFF043D37),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Brand.gold.withValues(alpha: 0.72), width: 1),
+        border: Border.all(color: Brand.gold.withValues(alpha: 0.85), width: 1.1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.group_rounded, size: 12, color: Brand.goldBright),
+          const Icon(Icons.group_rounded, size: 13, color: Brand.goldBright),
           const SizedBox(width: 4),
           Text(
             compact ? '$count' : l10n.memberCount(count),
             style: const TextStyle(
-              fontSize: 10,
+              fontSize: 11,
               fontWeight: FontWeight.w700,
               color: Color(0xFFFFF8E1),
             ),

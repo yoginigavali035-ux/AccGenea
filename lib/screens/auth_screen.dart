@@ -5,14 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api_exception.dart';
+import '../core/contact_input.dart';
 import '../core/theme.dart';
 import '../l10n/app_localizations.dart';
 import '../state/auth_controller.dart';
 import '../widgets/account_policy_links.dart';
 import '../widgets/brand_art.dart';
 import '../widgets/common.dart';
-import '../widgets/origin_location_selector.dart';
-import '../widgets/person_form.dart';
 
 /// Sign in and account creation screen styled with Deep Teal, Champagne Gold,
 /// Emerald Green, and Warm Ivory botanical artwork.
@@ -34,13 +33,10 @@ class _AuthScreenState extends State<AuthScreen> {
 
   final _form = GlobalKey<FormState>();
   final _fullName = TextEditingController();
-  final _email = TextEditingController();
+  final _contact = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
-  final _contactNumber = TextEditingController();
-  final _currentAddress = TextEditingController();
   final _otp = TextEditingController();
-  OriginLocation _originLocation = emptyOriginLocation;
   bool _registering = false;
   bool _otpStep = false;
   int _cooldown = 0;
@@ -54,11 +50,9 @@ class _AuthScreenState extends State<AuthScreen> {
   void dispose() {
     _cooldownTimer?.cancel();
     _fullName.dispose();
-    _email.dispose();
+    _contact.dispose();
     _password.dispose();
     _confirm.dispose();
-    _contactNumber.dispose();
-    _currentAddress.dispose();
     _otp.dispose();
     super.dispose();
   }
@@ -83,13 +77,23 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Future<void> _submit() async {
     if (_busy) return;
-    if (_registering && _otpStep) {
-      await _verifyRegisterOtp();
+    if (_otpStep) {
+      if (_registering) {
+        await _verifyRegisterOtp();
+      } else {
+        await _verifyLoginOtp();
+      }
       return;
     }
     if (!_form.currentState!.validate()) return;
     if (_registering) {
       await _sendRegisterOtp();
+      return;
+    }
+    final parsed = parseContactInput(_contact.text);
+    if (parsed == null) return;
+    if (parsed.kind == RegistrationContactKind.whatsapp) {
+      await _sendLoginOtp(parsed);
       return;
     }
     setState(() {
@@ -98,7 +102,61 @@ class _AuthScreenState extends State<AuthScreen> {
     });
     final auth = context.read<AuthController>();
     try {
-      await auth.login(_email.text, _password.text);
+      await auth.login(parsed.email!, _password.text);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _sendLoginOtp(ParsedContactInput parsed) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final auth = context.read<AuthController>();
+    try {
+      final cooldown = await auth.sendLoginOtp(
+        email: parsed.email,
+        countryCode: parsed.countryCode,
+        mobileNumber: parsed.mobileNumber,
+        password: _password.text,
+      );
+      if (!mounted) return;
+      setState(() => _otpStep = true);
+      _startCooldown(cooldown);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _verifyLoginOtp() async {
+    final l10n = AppLocalizations.of(context);
+    final parsed = parseContactInput(_contact.text);
+    if (parsed == null) {
+      setState(() => _error = l10n.invalidContactOrEmailError);
+      return;
+    }
+    final code = _otp.text.trim();
+    if (code.length != 6) {
+      setState(() => _error = l10n.invalidOtpError);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final auth = context.read<AuthController>();
+    try {
+      await auth.verifyLoginOtp(
+        email: parsed.email,
+        countryCode: parsed.countryCode,
+        mobileNumber: parsed.mobileNumber,
+        otp: code,
+      );
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -107,6 +165,12 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _sendRegisterOtp() async {
+    final l10n = AppLocalizations.of(context);
+    final parsed = parseContactInput(_contact.text);
+    if (parsed == null) {
+      setState(() => _error = l10n.invalidContactOrEmailError);
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -114,8 +178,11 @@ class _AuthScreenState extends State<AuthScreen> {
     final auth = context.read<AuthController>();
     try {
       final cooldown = await auth.sendRegistrationOtp(
-        email: _email.text,
+        email: parsed.email,
+        countryCode: parsed.countryCode,
+        mobileNumber: parsed.mobileNumber,
         name: _fullName.text,
+        otpChannel: parsed.kind.name,
       );
       if (!mounted) return;
       setState(() => _otpStep = true);
@@ -129,6 +196,11 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Future<void> _verifyRegisterOtp() async {
     final l10n = AppLocalizations.of(context);
+    final parsed = parseContactInput(_contact.text);
+    if (parsed == null) {
+      setState(() => _error = l10n.invalidContactOrEmailError);
+      return;
+    }
     final code = _otp.text.trim();
     if (code.length != 6) {
       setState(() => _error = l10n.invalidOtpError);
@@ -141,17 +213,12 @@ class _AuthScreenState extends State<AuthScreen> {
     final auth = context.read<AuthController>();
     try {
       await auth.verifyRegistrationOtp(
-        email: _email.text,
+        email: parsed.email,
+        countryCode: parsed.countryCode,
+        mobileNumber: parsed.mobileNumber,
         otp: code,
         name: _fullName.text,
         password: _password.text,
-        contactNumber: _contactNumber.text,
-        currentAddress: _currentAddress.text,
-        state: _originLocation.state,
-        region: _originLocation.region,
-        district: _originLocation.district,
-        taluka: _originLocation.taluka,
-        nativeVillage: _originLocation.village,
       );
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -307,7 +374,7 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                _registering ? l10n.registerOtpSubtitle : l10n.signInSubtitle,
+                _registering ? l10n.registerContactSubtitle : l10n.signInSubtitle,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 14,
@@ -317,7 +384,7 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
               const SizedBox(height: 18),
               ErrorBanner(_error ?? authError),
-              if (_registering && _otpStep) ...[
+              if (_otpStep) ...[
                 _buildOtpVerificationStep(l10n),
               ] else ...[
                 if (_registering) ...[
@@ -340,22 +407,27 @@ class _AuthScreenState extends State<AuthScreen> {
                   const SizedBox(height: 14),
                 ],
                 TextFormField(
-                  controller: _email,
+                  controller: _contact,
                   keyboardType: TextInputType.emailAddress,
                   autofillHints: const [AutofillHints.email],
                   textInputAction: TextInputAction.next,
                   decoration: _inputDecoration(
                     hint: _registering
-                        ? l10n.emailExampleHint
+                        ? l10n.emailOrWhatsappHint
                         : l10n.emailLabel,
                     icon: Icons.mail_outline_rounded,
                   ).copyWith(
-                    labelText: _registering ? '${l10n.emailLabel} *' : null,
+                    labelText: _registering ? l10n.emailOrWhatsappLabel : null,
                   ),
-                  validator: (v) =>
-                      RegExp(r'^\S+@\S+\.\S+$').hasMatch(v?.trim() ?? '')
-                      ? null
-                      : l10n.invalidEmailError,
+                  validator: (v) {
+                    final parsed = parseContactInput(v ?? '');
+                    if (parsed == null) {
+                      return _registering
+                          ? l10n.invalidContactOrEmailError
+                          : l10n.invalidEmailError;
+                    }
+                    return null;
+                  },
                 ),
                 const SizedBox(height: 14),
                 TextFormField(
@@ -406,6 +478,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     controller: _confirm,
                     obscureText: _obscureConfirm,
                     textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) => _submit(),
                     decoration: _inputDecoration(
                       hint: '••••••••',
                       icon: Icons.lock_outline_rounded,
@@ -429,36 +502,6 @@ class _AuthScreenState extends State<AuthScreen> {
                     validator: (v) => v == _password.text
                         ? null
                         : l10n.passwordsMismatchError,
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _contactNumber,
-                    keyboardType: TextInputType.phone,
-                    textInputAction: TextInputAction.next,
-                    decoration: _inputDecoration(
-                      hint: '',
-                      icon: Icons.phone_outlined,
-                    ).copyWith(labelText: l10n.contactNumber),
-                    validator: (v) => validateContactNumber(v, l10n),
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _currentAddress,
-                    minLines: 2,
-                    maxLines: 3,
-                    keyboardType: TextInputType.streetAddress,
-                    textCapitalization: TextCapitalization.sentences,
-                    textInputAction: TextInputAction.done,
-                    decoration: _inputDecoration(
-                      hint: l10n.currentAddress,
-                      icon: Icons.home_outlined,
-                    ).copyWith(labelText: l10n.currentAddress),
-                  ),
-                  const SizedBox(height: 16),
-                  OriginLocationSelector(
-                    value: _originLocation,
-                    enabled: !_busy,
-                    onChanged: (loc) => setState(() => _originLocation = loc),
                   ),
                 ],
                 const SizedBox(height: 20),
@@ -580,6 +623,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Widget _buildOtpVerificationStep(AppLocalizations l10n) {
     final otpValid = _otp.text.trim().length == 6;
+    final target = _contact.text.trim();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -591,7 +635,9 @@ class _AuthScreenState extends State<AuthScreen> {
             border: Border.all(color: Brand.mintBorder),
           ),
           child: Text(
-            l10n.otpSentNotice(_email.text.trim()),
+            _registering
+                ? l10n.otpSentNotice(target)
+                : l10n.loginOtpNotice(target),
             style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w500,
@@ -620,7 +666,11 @@ class _AuthScreenState extends State<AuthScreen> {
           onChanged: (_) => setState(() {}),
           onSubmitted: (_) {
             if (!_busy && _otp.text.trim().length == 6) {
-              _verifyRegisterOtp();
+              if (_registering) {
+                _verifyRegisterOtp();
+              } else {
+                _verifyLoginOtp();
+              }
             }
           },
           style: const TextStyle(
@@ -636,7 +686,9 @@ class _AuthScreenState extends State<AuthScreen> {
         ),
         const SizedBox(height: 18),
         FilledButton(
-          onPressed: (_busy || !otpValid) ? null : _verifyRegisterOtp,
+          onPressed: (_busy || !otpValid)
+              ? null
+              : (_registering ? _verifyRegisterOtp : _verifyLoginOtp),
           style: FilledButton.styleFrom(
             backgroundColor: _emerald,
             foregroundColor: Colors.white,
@@ -663,7 +715,9 @@ class _AuthScreenState extends State<AuthScreen> {
                   ],
                 )
               : Text(
-                  l10n.verifyOtpAndCreateAccount,
+                  _registering
+                      ? l10n.verifyOtpAndCreateAccount
+                      : l10n.verifyOtpAndSignIn,
                   style: const TextStyle(
                     fontSize: 15.5,
                     fontWeight: FontWeight.w700,
@@ -694,7 +748,16 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
             ),
             TextButton(
-              onPressed: (_busy || _cooldown > 0) ? null : _sendRegisterOtp,
+              onPressed: (_busy || _cooldown > 0)
+                  ? null
+                  : () {
+                      if (_registering) {
+                        _sendRegisterOtp();
+                      } else {
+                        final parsed = parseContactInput(_contact.text);
+                        if (parsed != null) _sendLoginOtp(parsed);
+                      }
+                    },
               child: Text(
                 _cooldown > 0
                     ? l10n.resendOtpInSeconds(_cooldown)

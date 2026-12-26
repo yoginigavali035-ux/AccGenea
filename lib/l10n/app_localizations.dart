@@ -99,7 +99,8 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegates.
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -107,7 +108,9 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        ...GlobalMaterialLocalizations.delegates,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -1978,6 +1981,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not open the phone dialer on this device.'**
   String get dialerUnavailable;
+
+  /// No description provided for @emailOrWhatsappLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Email / WhatsApp Number *'**
+  String get emailOrWhatsappLabel;
+
+  /// No description provided for @emailOrWhatsappHint.
+  ///
+  /// In en, this message translates to:
+  /// **'email or whatsapp number'**
+  String get emailOrWhatsappHint;
+
+  /// No description provided for @invalidContactOrEmailError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid Email or WhatsApp number.'**
+  String get invalidContactOrEmailError;
+
+  /// No description provided for @registerContactSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your Email or WhatsApp number to receive a 6-digit OTP and set your password.'**
+  String get registerContactSubtitle;
+
+  /// No description provided for @loginOtpNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the 6-digit OTP sent to {target}.'**
+  String loginOtpNotice(String target);
+
+  /// No description provided for @verifyOtpAndSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify OTP & Sign in'**
+  String get verifyOtpAndSignIn;
+
+  /// No description provided for @confirmServerSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to confirm saved contact details from the server. Please try again.'**
+  String get confirmServerSaveError;
+
+  /// No description provided for @zoomOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get zoomOut;
+
+  /// No description provided for @zoomIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get zoomIn;
+
+  /// No description provided for @fitAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit All'**
+  String get fitAll;
+
+  /// No description provided for @centerOnMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Center on Me'**
+  String get centerOnMe;
+
+  /// No description provided for @layoutLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout'**
+  String get layoutLabel;
+
+  /// No description provided for @filtersLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters'**
+  String get filtersLabel;
+
+  /// No description provided for @treeLayoutHierarchy.
+  ///
+  /// In en, this message translates to:
+  /// **'Family Tree Diagram'**
+  String get treeLayoutHierarchy;
+
+  /// No description provided for @treeLayoutHierarchyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Interactive generation tree with zoom & branches'**
+  String get treeLayoutHierarchyDesc;
+
+  /// No description provided for @treeLayoutBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertical Generation View'**
+  String get treeLayoutBranches;
+
+  /// No description provided for @treeLayoutBranchesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Stacked generation cards with branch lines'**
+  String get treeLayoutBranchesDesc;
+
+  /// No description provided for @resetFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset filters'**
+  String get resetFilters;
+
+  /// No description provided for @applyFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get applyFilters;
+
+  /// No description provided for @relationshipsHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Relationships'**
+  String get relationshipsHeading;
+
+  /// No description provided for @selfRelationLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Self'**
+  String get selfRelationLabel;
 
   /// No description provided for @privacyPolicy.
   ///

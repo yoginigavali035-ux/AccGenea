@@ -564,6 +564,34 @@
   "invalidContactNumberError": "Enter a valid contact number (7–15 digits).",
   "callPersonTooltip": "Call",
   "dialerUnavailable": "Could not open the phone dialer on this device.",
+  "emailOrWhatsappLabel": "Email / WhatsApp Number *",
+  "emailOrWhatsappHint": "email or whatsapp number",
+  "invalidContactOrEmailError": "Please enter a valid Email or WhatsApp number.",
+  "registerContactSubtitle": "Enter your Email or WhatsApp number to receive a 6-digit OTP and set your password.",
+  "loginOtpNotice": "Enter the 6-digit OTP sent to {target}.",
+  "@loginOtpNotice": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "verifyOtpAndSignIn": "Verify OTP & Sign in",
+  "confirmServerSaveError": "Unable to confirm saved contact details from the server. Please try again.",
+  "zoomOut": "Zoom out",
+  "zoomIn": "Zoom in",
+  "fitAll": "Fit All",
+  "centerOnMe": "Center on Me",
+  "layoutLabel": "Layout",
+  "filtersLabel": "Filters",
+  "treeLayoutHierarchy": "Family Tree Diagram",
+  "treeLayoutHierarchyDesc": "Interactive generation tree with zoom & branches",
+  "treeLayoutBranches": "Vertical Generation View",
+  "treeLayoutBranchesDesc": "Stacked generation cards with branch lines",
+  "resetFilters": "Reset filters",
+  "applyFilters": "Apply",
+  "relationshipsHeading": "Relationships",
+  "selfRelationLabel": "Self",
   "privacyPolicy": "Privacy policy",
   "deleteAccount": "Delete account",
   "deleteAccountBody": "Your AccGenea account will be deleted permanently and you will be signed out. If you are the only member of your family tree, the tree and all its records are deleted too. If the tree has other members, its records stay in the tree. This cannot be undone.",
