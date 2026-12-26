@@ -563,5 +563,13 @@
   "notProvided": "Not provided",
   "invalidContactNumberError": "Enter a valid contact number (7–15 digits).",
   "callPersonTooltip": "Call",
-  "dialerUnavailable": "Could not open the phone dialer on this device."
+  "dialerUnavailable": "Could not open the phone dialer on this device.",
+  "privacyPolicy": "Privacy policy",
+  "deleteAccount": "Delete account",
+  "deleteAccountBody": "You can ask for your AccGenea account and your personal data to be deleted permanently. Send the request by email to {email}. Once it is verified, the account is deleted and you can no longer sign in.",
+  "@deleteAccountBody": {"placeholders": {"email": {"type": "String"}}},
+  "webPage": "Web page",
+  "sendRequest": "Send request",
+  "couldNotOpen": "Could not open {address}",
+  "@couldNotOpen": {"placeholders": {"address": {"type": "String"}}}
 }

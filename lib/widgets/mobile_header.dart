@@ -10,6 +10,7 @@ import '../models/person.dart';
 import '../screens/about_screen.dart';
 import '../screens/language_screen.dart';
 import '../state/locale_controller.dart';
+import 'account_policy_links.dart';
 import 'brand_art.dart';
 
 /// Deep teal curved mobile header with the AccGenea logo, title, member
@@ -361,6 +362,7 @@ class _ProfileMenuDialog extends StatelessWidget {
                               label: l10n.signOut,
                               onTap: onSignOut,
                             ),
+                            AccountPolicyLinks(email: userEmail),
                           ],
                         ),
                       ),

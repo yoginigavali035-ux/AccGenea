@@ -1,4 +1,4 @@
-package com.example.genealogy_application
+package com.acczite.accgenea
 
 import android.content.Context
 import android.graphics.BitmapFactory

@@ -1,4 +1,4 @@
-package com.example.genealogy_application
+package com.acczite.accgenea
 
 import android.app.Activity
 import android.content.Intent

@@ -259,5 +259,11 @@
   "saveMember": "सदस्य सहेजें",
   "personalDetails": "व्यक्तिगत विवरण",
   "relationshipDetails": "रिश्ते का विवरण",
-  "photoPickFailed": "चयनित छवि लोड नहीं हो सकी।"
+  "photoPickFailed": "चयनित छवि लोड नहीं हो सकी।",
+  "privacyPolicy": "गोपनीयता नीति",
+  "deleteAccount": "खाता हटाएँ",
+  "deleteAccountBody": "आप अपना AccGenea खाता और अपनी व्यक्तिगत जानकारी हमेशा के लिए हटाने का अनुरोध कर सकते हैं। अनुरोध {email} पर ईमेल से भेजें। पुष्टि होने के बाद खाता हटा दिया जाएगा और आप साइन इन नहीं कर पाएँगे।",
+  "webPage": "वेब पेज",
+  "sendRequest": "अनुरोध भेजें",
+  "couldNotOpen": "{address} नहीं खुल सका"
 }

@@ -1041,4 +1041,26 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get dialerUnavailable =>
       'Could not open the phone dialer on this device.';
+
+  @override
+  String get privacyPolicy => 'गोपनीयता नीति';
+
+  @override
+  String get deleteAccount => 'खाता हटाएँ';
+
+  @override
+  String deleteAccountBody(String email) {
+    return 'आप अपना AccGenea खाता और अपनी व्यक्तिगत जानकारी हमेशा के लिए हटाने का अनुरोध कर सकते हैं। अनुरोध $email पर ईमेल से भेजें। पुष्टि होने के बाद खाता हटा दिया जाएगा और आप साइन इन नहीं कर पाएँगे।';
+  }
+
+  @override
+  String get webPage => 'वेब पेज';
+
+  @override
+  String get sendRequest => 'अनुरोध भेजें';
+
+  @override
+  String couldNotOpen(String address) {
+    return '$address नहीं खुल सका';
+  }
 }

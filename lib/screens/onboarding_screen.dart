@@ -12,6 +12,7 @@ import '../repositories/join_request_repository.dart';
 import '../repositories/people_repository.dart';
 import '../repositories/tree_repository.dart';
 import '../state/auth_controller.dart';
+import '../widgets/account_policy_links.dart';
 import '../widgets/brand_art.dart';
 import '../widgets/common.dart';
 import '../widgets/kul_gotra_field.dart';
@@ -280,6 +281,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 _Step.matches => _matchesView(l10n),
                 _Step.village => _villageView(l10n),
               },
+            const SizedBox(height: 12),
+            AccountPolicyLinks(email: auth.user?.email),
           ],
         ),
       ),

@@ -46,7 +46,7 @@ class AuthController extends ChangeNotifier {
     }
     try {
       final restored = await _repository.me();
-      debugPrint('[Auth] Session restored for ${restored.email} -> signedIn');
+      debugPrint('[Auth] Session restored -> signedIn');
       _set(restored);
     } on ApiException catch (e) {
       if (e.isUnauthorized) {

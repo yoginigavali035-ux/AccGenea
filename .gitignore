@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Raw app screens, made again by store_assets/play/shots/real_screens_test.dart
+/store_assets/play/shots/raw/

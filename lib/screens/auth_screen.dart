@@ -8,6 +8,7 @@ import '../core/api_exception.dart';
 import '../core/theme.dart';
 import '../l10n/app_localizations.dart';
 import '../state/auth_controller.dart';
+import '../widgets/account_policy_links.dart';
 import '../widgets/brand_art.dart';
 import '../widgets/common.dart';
 import '../widgets/origin_location_selector.dart';
@@ -569,6 +570,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                 ),
               ),
+              const Center(child: AccountPolicyLinks()),
             ],
           ),
         ),
