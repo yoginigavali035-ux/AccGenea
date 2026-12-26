@@ -47,9 +47,9 @@ Encrypted in transit: yes. Deletion can be requested: yes. Everything below is
 
 | Data | Required? |
 |---|---|
-| Name, email address | Yes |
+| Name | Yes |
 | User IDs | Yes |
-| Phone number, address | Optional |
+| Email address, phone number (one of them is needed to sign up), address | Optional |
 | Other personal info: date of birth, gender, family relationships, kul, gotra | Optional |
 | Photos | Optional |
 | Other user-generated content: notes | Optional |

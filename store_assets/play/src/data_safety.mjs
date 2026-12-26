@@ -6,7 +6,8 @@ const ACCOUNT = ['PSL_APP_FUNCTIONALITY', 'PSL_ACCOUNT_MANAGEMENT'], APP = ['PSL
 // type: [group, required?, purposes]
 const TYPES = {
   PSL_NAME: ['PERSONAL', true, ACCOUNT],
-  PSL_EMAIL: ['PERSONAL', true, ACCOUNT],
+  // Sign-up needs an email address or a WhatsApp number, so neither is required.
+  PSL_EMAIL: ['PERSONAL', false, ACCOUNT],
   PSL_USER_ACCOUNT: ['PERSONAL', true, ACCOUNT],
   PSL_ADDRESS: ['PERSONAL', false, ACCOUNT],
   PSL_PHONE: ['PERSONAL', false, ACCOUNT],
@@ -17,10 +18,10 @@ const TYPES = {
 const want = new Map([
   ['PSL_DATA_COLLECTION_COLLECTS_PERSONAL_DATA,', 'true'],
   ['PSL_DATA_COLLECTION_ENCRYPTED_IN_TRANSIT,', 'true'],
-  ['PSL_SUPPORTED_ACCOUNT_CREATION_METHODS,PSL_ACM_USER_ID_PASSWORD', 'true'],
+  ['PSL_SUPPORTED_ACCOUNT_CREATION_METHODS,PSL_ACM_USER_ID_PASSWORD_OTHER_AUTH', 'true'],
   ['PSL_ACCOUNT_DELETION_URL,', 'https://genealogy.acczite.com/account-delete'],
-  ['PSL_SUPPORT_DATA_DELETION_BY_USER,DATA_DELETION_NO', 'true'],
-  ['PSL_HAS_OUTSIDE_APP_ACCOUNTS,', 'false'],
+  ['PSL_SUPPORT_DATA_DELETION_BY_USER,DATA_DELETION_YES', 'true'],
+  ['PSL_DATA_DELETION_URL,', 'https://genealogy.acczite.com/data-delete'],
 ]);
 for (const [t, [group, required, purposes]] of Object.entries(TYPES)) {
   const q = `PSL_DATA_USAGE_RESPONSES:${t}:`;
