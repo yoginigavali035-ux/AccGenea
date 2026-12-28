@@ -15,7 +15,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:genealogy_application/app.dart';
 import 'package:genealogy_application/core/api_client.dart';
 import 'package:genealogy_application/core/theme.dart';
-import 'package:genealogy_application/screens/vanshavali/vanshavali_export_screen.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -156,7 +155,7 @@ Future<void> _loadFonts() async {
 
 void main() {
   final screens = <String, Future<void> Function(WidgetTester, _Go)>{
-    'tree': (t, go) async {},
+    'tree': (t, go) => go(find.text('Fit All')),
     'member': (t, go) => go(find.textContaining('Prakash').first),
     'add-relative': (t, go) => go(find.text('Add Relative')),
     'vanshavali': (t, go) async {
@@ -165,10 +164,12 @@ void main() {
     },
     'pdf': (t, go) async {
       await go(find.text('Vanshavali').last);
-      await t.ensureVisible(find.text('Print / Save PDF'));
+      await t.ensureVisible(find.text('Print Options'));
       await t.pumpAndSettle();
-      await go(find.text('Print / Save PDF'));
-      expect(find.byType(VanshavaliExportScreen), findsOneWidget);
+      await go(find.text('Print Options'));
+      expect(find.text('Select Print Option'), findsOneWidget);
+      await t.ensureVisible(find.text('Preview & Print'));
+      await t.pumpAndSettle();
     },
     'list': (t, go) => go(find.text('List').last),
     'language': (t, go) async {

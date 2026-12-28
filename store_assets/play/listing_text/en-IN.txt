@@ -7,11 +7,11 @@ Build your family tree and Vanshavali, add relatives and print it as a PDF.
 === Full description ===
 AccGenea helps your family keep its history in one place. Build your family tree, record each generation and print your Vanshavali.
 
-• Family tree: see every generation and how people are connected
+• Family tree: see every generation and how people are connected, in five layouts
 • Member profiles: dates, places, kul, gotra, contact details and notes
 • Add relatives: parents, spouse, brothers, sisters and children, with a check for people already added
 • Vanshavali: a generation-wise record of your family
-• PDF: save, share or print the Vanshavali in four layouts, in colour, greyscale or black and white
+• PDF: save, share or print the Vanshavali in five layouts, in colour, greyscale or black and white
 • Find people: search and filter by generation, gender and relationship
 • Join your family: find your family's tree and ask to join; the request must be approved first
 • 23 languages, including English, Hindi and Marathi (some menu text may appear in English)
