@@ -223,7 +223,8 @@ void main() {
       // Each tab is still as it was left.
       await tap(find.text('Vanshavali').last);
       await tap(find.text('Tree').last);
-      await tap(find.text('Gen 1 (2)'));
+      await tap(find.text('All Generations'));
+      await tap(find.text('Generation 1').last);
       expect(find.textContaining('Aarav Sharma'), findsNothing);
     });
   }

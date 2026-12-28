@@ -18,6 +18,7 @@ import 'package:genealogy_application/app.dart';
 import 'package:genealogy_application/core/api_client.dart';
 import 'package:genealogy_application/core/theme.dart';
 import 'package:genealogy_application/screens/vanshavali/vanshavali_export_screen.dart';
+import 'package:genealogy_application/widgets/vanshavali_view.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -198,9 +199,15 @@ void renderScreens({
     },
     'pdf': (t, go) async {
       await go(find.text('Vanshavali').last);
-      await t.ensureVisible(find.text('Print / Save PDF'));
+      final button = find.byTooltip('PDF format & preview');
+      await t.dragUntilVisible(
+        button,
+        find.byType(VanshavaliView),
+        const Offset(0, -300),
+      );
+      await t.ensureVisible(button);
       await t.pumpAndSettle();
-      await go(find.text('Print / Save PDF'));
+      await go(button);
       expect(find.byType(VanshavaliExportScreen), findsOneWidget);
     },
     'list': (t, go) => go(find.text('List').last),

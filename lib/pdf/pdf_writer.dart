@@ -72,6 +72,9 @@ class PdfDocumentContext {
 
   String relationOf(Person person) => relationLabel(person, l10n);
 
+  String genderText(Person person) =>
+      l10n == null ? person.gender.name : genderLabel(person.gender, l10n!);
+
   String generationHeading(int? generation) =>
       generationLabel(generation, l10n);
 

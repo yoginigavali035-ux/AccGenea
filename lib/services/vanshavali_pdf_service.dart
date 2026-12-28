@@ -2,11 +2,12 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/json.dart';
 import '../core/photo_cache.dart';
@@ -17,6 +18,7 @@ import '../models/vanshavali_export_options.dart';
 import '../pdf/pdf_assets.dart';
 import '../pdf/pdf_writer.dart';
 import '../pdf/templates/card_layout_template.dart';
+import '../pdf/templates/family_summary_template.dart';
 import '../pdf/templates/letterhead_template.dart';
 import '../pdf/templates/line_by_line_template.dart';
 import '../pdf/templates/tree_diagram_template.dart';
@@ -35,6 +37,66 @@ class SavedPdfResult {
 /// 4 document formats and 3 print color modes.
 class VanshavaliPdfService {
   const VanshavaliPdfService._();
+
+  static const _formatPrefKey = 'vanshavali_pdf_format_v1';
+  static const _colorPrefKey = 'vanshavali_pdf_color_mode_v1';
+
+  @visibleForTesting
+  static Future<SavedPdfResult> Function(Uint8List bytes, String fileName)?
+  debugSavePdfOverride;
+
+  @visibleForTesting
+  static Future<bool> Function(
+    String documentName,
+    VanshavaliPdfFormat format,
+    Future<Uint8List> Function(PdfPageFormat format) onLayout,
+  )?
+  debugPrintPdfOverride;
+
+  @visibleForTesting
+  static Future<bool> Function(Uint8List bytes, String fileName)?
+  debugSharePdfOverride;
+
+  /// Returns true if the user previously saved an explicit print format.
+  static Future<bool> hasSavedOptions() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.containsKey(_formatPrefKey);
+    } on Exception {
+      return false;
+    }
+  }
+
+  /// Restores the user's saved PDF format and print color mode.
+  static Future<VanshavaliExportOptions> loadSavedOptions() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final fmtName = prefs.getString(_formatPrefKey);
+      final colorName = prefs.getString(_colorPrefKey);
+      final format = VanshavaliPdfFormat.values.firstWhere(
+        (v) => v.name == fmtName,
+        orElse: () => VanshavaliPdfFormat.treeDiagram,
+      );
+      final colorMode = PdfColorMode.values.firstWhere(
+        (v) => v.name == colorName,
+        orElse: () => PdfColorMode.color,
+      );
+      return VanshavaliExportOptions(format: format, colorMode: colorMode);
+    } on Exception {
+      return const VanshavaliExportOptions();
+    }
+  }
+
+  /// Persists the chosen PDF format and print color mode locally.
+  static Future<void> saveOptions(VanshavaliExportOptions options) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_formatPrefKey, options.format.name);
+      await prefs.setString(_colorPrefKey, options.colorMode.name);
+    } on Exception {
+      // Non-fatal preference failure.
+    }
+  }
 
   static PdfPageFormat pageFormatFor(VanshavaliPdfFormat format) =>
       format == VanshavaliPdfFormat.treeDiagram
@@ -74,6 +136,7 @@ class VanshavaliPdfService {
   }) async {
     final whitePreferred = options.format == VanshavaliPdfFormat.lineByLine ||
         options.format == VanshavaliPdfFormat.letterhead ||
+        options.format == VanshavaliPdfFormat.familySummary ||
         options.format == VanshavaliPdfFormat.treeDiagram;
     final palette = PdfPalette.fromMode(
       options.colorMode,
@@ -105,6 +168,8 @@ class VanshavaliPdfService {
       switch (options.format) {
         case VanshavaliPdfFormat.cardLayout:
           renderCardLayoutTemplate(ctx, writer);
+        case VanshavaliPdfFormat.familySummary:
+          renderFamilySummaryTemplate(ctx, writer);
         case VanshavaliPdfFormat.lineByLine:
           renderLineByLineTemplate(ctx, writer);
         case VanshavaliPdfFormat.letterhead:
@@ -181,6 +246,9 @@ class VanshavaliPdfService {
     required Uint8List bytes,
     required String fileName,
   }) async {
+    if (debugSavePdfOverride != null) {
+      return debugSavePdfOverride!(bytes, fileName);
+    }
     if (kIsWeb) {
       await Printing.sharePdf(bytes: bytes, filename: fileName);
       return SavedPdfResult(filePath: fileName, fileName: fileName);
@@ -189,17 +257,29 @@ class VanshavaliPdfService {
     final candidates = <Directory>[];
     if (Platform.isAndroid) {
       candidates.add(Directory('/storage/emulated/0/Download'));
-      final externalDownloads = await getExternalStorageDirectories(
-        type: StorageDirectory.downloads,
-      );
-      if (externalDownloads != null) {
-        candidates.addAll(externalDownloads);
+      try {
+        final externalDownloads = await getExternalStorageDirectories(
+          type: StorageDirectory.downloads,
+        );
+        if (externalDownloads != null) {
+          candidates.addAll(externalDownloads);
+        }
+      } on MissingPluginException {
+        // Ignore unavailable platform channels.
       }
     } else {
-      final downloads = await getDownloadsDirectory();
-      if (downloads != null) candidates.add(downloads);
+      try {
+        final downloads = await getDownloadsDirectory();
+        if (downloads != null) candidates.add(downloads);
+      } on MissingPluginException {
+        // Ignore unavailable platform channels.
+      }
     }
-    candidates.add(await getApplicationDocumentsDirectory());
+    try {
+      candidates.add(await getApplicationDocumentsDirectory());
+    } on MissingPluginException {
+      // Ignore unavailable platform channels.
+    }
 
     for (final dir in candidates) {
       try {
@@ -208,16 +288,19 @@ class VanshavaliPdfService {
         }
         final target = await _uniqueFile(dir, fileName);
         await target.writeAsBytes(bytes, flush: true);
-        return SavedPdfResult(filePath: target.path, fileName: fileName);
+        final savedName = target.uri.pathSegments.isNotEmpty
+            ? target.uri.pathSegments.last
+            : fileName;
+        return SavedPdfResult(filePath: target.path, fileName: savedName);
       } on FileSystemException {
         // Scoped storage or OS permissions may disallow public Download; fall
         // through to app-accessible storage.
       }
     }
 
-    // Last-resort handoff to native share/save UI if filesystem writes fail.
-    await Printing.sharePdf(bytes: bytes, filename: fileName);
-    return SavedPdfResult(filePath: fileName, fileName: fileName);
+    throw const FileSystemException(
+      'Unable to save PDF to device storage.',
+    );
   }
 
   static Future<File> _uniqueFile(Directory dir, String fileName) async {
@@ -237,6 +320,9 @@ class VanshavaliPdfService {
     required String documentName,
     required VanshavaliPdfFormat format,
   }) {
+    if (debugPrintPdfOverride != null) {
+      return debugPrintPdfOverride!(documentName, format, onLayout);
+    }
     return Printing.layoutPdf(
       name: documentName,
       format: pageFormatFor(format),
@@ -250,6 +336,9 @@ class VanshavaliPdfService {
     required Uint8List bytes,
     required String fileName,
   }) {
+    if (debugSharePdfOverride != null) {
+      return debugSharePdfOverride!(bytes, fileName);
+    }
     return Printing.sharePdf(bytes: bytes, filename: fileName);
   }
 }
