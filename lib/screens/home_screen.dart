@@ -418,6 +418,8 @@ class _HomeScreenState extends State<HomeScreen> {
     indicatorColor: Brand.mintSoft,
     selectedIconTheme: const IconThemeData(color: Brand.emeraldDeep),
     selectedLabelTextStyle: const TextStyle(
+      fontFamily: Brand.textFont,
+      fontFamilyFallback: Brand.fontFallbacks,
       color: Brand.emeraldDeep,
       fontWeight: FontWeight.w700,
     ),
