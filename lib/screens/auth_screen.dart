@@ -259,72 +259,78 @@ class _AuthScreenState extends State<AuthScreen> {
     final l10n = AppLocalizations.of(context);
     final auth = context.watch<AuthController>();
     final authError = auth.sessionExpired ? l10n.sessionExpired : auth.error;
-    return Scaffold(
-      backgroundColor: _warmIvory,
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: RepaintBoundary(
-              child: Image.asset(
-                'assets/images/login_background.png',
-                fit: BoxFit.cover,
-                color: const Color(0x24FFFFFF),
-                colorBlendMode: BlendMode.modulate,
+    // White clock and battery on the green header.
+    return AnnotatedRegion(
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
+      ),
+      child: Scaffold(
+        backgroundColor: _warmIvory,
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: Image.asset(
+                  'assets/images/login_background.png',
+                  fit: BoxFit.cover,
+                  color: const Color(0x24FFFFFF),
+                  colorBlendMode: BlendMode.modulate,
+                ),
               ),
             ),
-          ),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final compact =
-                  constraints.maxHeight < 680 || constraints.maxWidth < 360;
-              return SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          RepaintBoundary(
-                            child: _BrandingHeader(
-                              compact: compact,
-                              deepTeal: _deepTeal,
-                              gold: _champagneGold,
-                              ivory: _warmIvory,
-                            ),
-                          ),
-                          Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              20,
-                              compact ? 10 : 18,
-                              20,
-                              12,
-                            ),
-                            child: Center(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 420),
-                                child: _buildCard(authError, compact),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final compact =
+                    constraints.maxHeight < 680 || constraints.maxWidth < 360;
+                return SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            RepaintBoundary(
+                              child: _BrandingHeader(
+                                compact: compact,
+                                deepTeal: _deepTeal,
+                                gold: _champagneGold,
+                                ivory: _warmIvory,
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                      RepaintBoundary(
-                        child: _BottomIllustration(compact: compact),
-                      ),
-                    ],
+                            Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                20,
+                                compact ? 10 : 18,
+                                20,
+                                12,
+                              ),
+                              child: Center(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 420),
+                                  child: _buildCard(authError, compact),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        RepaintBoundary(
+                          child: _BottomIllustration(compact: compact),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
-          ),
-        ],
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
