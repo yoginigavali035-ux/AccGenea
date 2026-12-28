@@ -5,6 +5,7 @@ import '../../core/theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/person.dart';
 import '../../models/vanshavali_export_options.dart';
+import '../../services/vanshavali_pdf_service.dart';
 import '../../state/tree_controller.dart';
 import 'vanshavali_preview_screen.dart';
 
@@ -20,8 +21,38 @@ class VanshavaliExportScreen extends StatefulWidget {
 }
 
 class _VanshavaliExportScreenState extends State<VanshavaliExportScreen> {
-  VanshavaliPdfFormat _format = VanshavaliPdfFormat.cardLayout;
+  VanshavaliPdfFormat _format = VanshavaliPdfFormat.treeDiagram;
   PdfColorMode _colorMode = PdfColorMode.color;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreSavedOptions();
+  }
+
+  Future<void> _restoreSavedOptions() async {
+    final saved = await VanshavaliPdfService.loadSavedOptions();
+    if (!mounted) return;
+    setState(() {
+      _format = saved.format;
+      _colorMode = saved.colorMode;
+    });
+  }
+
+  void _updateOptions({
+    VanshavaliPdfFormat? format,
+    PdfColorMode? colorMode,
+  }) {
+    final next = VanshavaliExportOptions(
+      format: format ?? _format,
+      colorMode: colorMode ?? _colorMode,
+    );
+    setState(() {
+      _format = next.format;
+      _colorMode = next.colorMode;
+    });
+    VanshavaliPdfService.saveOptions(next);
+  }
 
   void _openPreview() {
     final tree = context.read<TreeController>();
@@ -46,28 +77,34 @@ class _VanshavaliExportScreenState extends State<VanshavaliExportScreen> {
 
     final formats = [
       (
-        VanshavaliPdfFormat.cardLayout,
-        l10n.pdfCardPortraitTitle,
-        l10n.pdfCardLayoutDesc,
-        Icons.view_agenda_outlined,
-      ),
-      (
-        VanshavaliPdfFormat.lineByLine,
-        l10n.pdfLineByLine,
-        l10n.pdfLineByLineDesc,
-        Icons.format_list_bulleted_rounded,
+        VanshavaliPdfFormat.treeDiagram,
+        l10n.pdfFormatTreeGraph,
+        l10n.pdfFormatTreeGraphDesc,
+        Icons.account_tree_outlined,
       ),
       (
         VanshavaliPdfFormat.letterhead,
-        l10n.pdfLetterhead,
-        l10n.pdfLetterheadDesc,
-        Icons.description_outlined,
+        l10n.pdfFormatMemberList,
+        l10n.pdfFormatMemberListDesc,
+        Icons.article_outlined,
       ),
       (
-        VanshavaliPdfFormat.treeDiagram,
-        l10n.pdfTreeDiagram,
-        l10n.pdfTreeDiagramDesc,
-        Icons.account_tree_outlined,
+        VanshavaliPdfFormat.cardLayout,
+        l10n.pdfFormatGenerationReport,
+        l10n.pdfFormatGenerationReportDesc,
+        Icons.groups_outlined,
+      ),
+      (
+        VanshavaliPdfFormat.familySummary,
+        l10n.pdfFormatFamilySummary,
+        l10n.pdfFormatFamilySummaryDesc,
+        Icons.contact_page_outlined,
+      ),
+      (
+        VanshavaliPdfFormat.lineByLine,
+        l10n.pdfFormatCompleteVanshavali,
+        l10n.pdfFormatCompleteVanshavaliDesc,
+        Icons.picture_as_pdf_outlined,
       ),
     ];
 
@@ -144,7 +181,7 @@ class _VanshavaliExportScreenState extends State<VanshavaliExportScreen> {
                       description: desc,
                       icon: icon,
                       selected: _format == format,
-                      onTap: () => setState(() => _format = format),
+                      onTap: () => _updateOptions(format: format),
                     ),
                     const SizedBox(height: 10),
                   ],
@@ -181,7 +218,7 @@ class _VanshavaliExportScreenState extends State<VanshavaliExportScreen> {
                             mode: mode,
                             label: label,
                             selected: _colorMode == mode,
-                            onTap: () => setState(() => _colorMode = mode),
+                            onTap: () => _updateOptions(colorMode: mode),
                           ),
                         ),
                       ],
@@ -563,6 +600,21 @@ class _FormatThumbnail extends StatelessWidget {
                 Container(width: 12, height: 8, decoration: BoxDecoration(border: Border.all(color: primary), borderRadius: BorderRadius.circular(2))),
               ],
             ),
+          ],
+        ),
+        VanshavaliPdfFormat.familySummary => Column(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            Container(
+              height: 11,
+              decoration: BoxDecoration(
+                color: secondary.withValues(alpha: 0.35),
+                border: Border.all(color: secondary),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Container(height: 3.5, color: primary.withValues(alpha: 0.85)),
+            Container(height: 3.5, color: primary.withValues(alpha: 0.45)),
           ],
         ),
       },

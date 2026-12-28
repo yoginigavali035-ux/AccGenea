@@ -22,7 +22,7 @@ class AuthRepository {
     String? otpChannel,
   }) async {
     final trimmedName = name?.trim() ?? '';
-    final trimmedEmail = email?.trim() ?? '';
+    final trimmedEmail = email?.trim().toLowerCase() ?? '';
     final trimmedCountry = countryCode?.trim() ?? '';
     final trimmedMobile = mobileNumber?.trim() ?? '';
     final trimmedChannel = otpChannel?.trim() ?? '';
@@ -48,7 +48,25 @@ class AuthRepository {
     String? mobileNumber,
     required String password,
   }) async {
-    final trimmedEmail = email?.trim() ?? '';
+    final result = await loginSendOtpDetails(
+      email: email,
+      countryCode: countryCode,
+      mobileNumber: mobileNumber,
+      password: password,
+    );
+    return result.cooldownSeconds;
+  }
+
+  /// Verifies credentials via `/api/auth/login/send-otp` and reports whether
+  /// the server actually dispatched a login OTP.
+  Future<({int cooldownSeconds, String message, bool dispatched})>
+  loginSendOtpDetails({
+    String? email,
+    String? countryCode,
+    String? mobileNumber,
+    required String password,
+  }) async {
+    final trimmedEmail = email?.trim().toLowerCase() ?? '';
     final trimmedCountry = countryCode?.trim() ?? '';
     final trimmedMobile = mobileNumber?.trim() ?? '';
     final json = await _api.post(
@@ -61,7 +79,39 @@ class AuthRepository {
       },
       authenticated: false,
     );
-    return (json['cooldownSeconds'] as num?)?.toInt() ?? 30;
+    final message = (json['message'] as String? ?? '').trim();
+    final hasCooldown = json.containsKey('cooldownSeconds');
+    return (
+      cooldownSeconds: (json['cooldownSeconds'] as num?)?.toInt() ?? 30,
+      message: message,
+      dispatched: hasCooldown || message.isNotEmpty,
+    );
+  }
+
+  /// Verifies a `forgot_password` OTP and updates the user's password on the backend.
+  Future<String> resetPassword({
+    String? email,
+    String? countryCode,
+    String? mobileNumber,
+    required String otp,
+    required String newPassword,
+  }) async {
+    final trimmedEmail = email?.trim().toLowerCase() ?? '';
+    final trimmedCountry = countryCode?.trim() ?? '';
+    final trimmedMobile = mobileNumber?.trim() ?? '';
+    final json = await _api.post(
+      '/api/auth/forgot-password/reset',
+      body: {
+        if (trimmedEmail.isNotEmpty) 'email': trimmedEmail,
+        if (trimmedCountry.isNotEmpty) 'countryCode': trimmedCountry,
+        if (trimmedMobile.isNotEmpty) 'mobileNumber': trimmedMobile,
+        'otp': otp.trim(),
+        'newPassword': newPassword,
+      },
+      authenticated: false,
+    );
+    return json['message'] as String? ??
+        'Password reset successfully. You can now sign in with your new password.';
   }
 
   /// Verifies the 6-digit login OTP and signs in.
@@ -71,7 +121,7 @@ class AuthRepository {
     String? mobileNumber,
     required String otp,
   }) async {
-    final trimmedEmail = email?.trim() ?? '';
+    final trimmedEmail = email?.trim().toLowerCase() ?? '';
     final trimmedCountry = countryCode?.trim() ?? '';
     final trimmedMobile = mobileNumber?.trim() ?? '';
     final json = await _api.post(
@@ -103,7 +153,7 @@ class AuthRepository {
     String taluka = '',
     String nativeVillage = '',
   }) async {
-    final trimmedEmail = email?.trim() ?? '';
+    final trimmedEmail = email?.trim().toLowerCase() ?? '';
     final trimmedCountry = countryCode?.trim() ?? '';
     final trimmedMobile = mobileNumber?.trim() ?? '';
     final json = await _api.post(
@@ -135,7 +185,7 @@ class AuthRepository {
   ) async {
     final json = await _api.post(
       path,
-      body: {'email': email.trim(), 'password': password},
+      body: {'email': email.trim().toLowerCase(), 'password': password},
       authenticated: false,
     );
     return AuthUser.fromJson(json['user'] as Json);

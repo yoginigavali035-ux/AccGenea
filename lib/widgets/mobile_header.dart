@@ -14,7 +14,7 @@ import 'account_policy_links.dart';
 import 'brand_art.dart';
 
 /// Deep teal curved mobile header with the AccGenea logo, title, member
-/// count pill, notification bell, and redesigned profile menu trigger.
+/// count pill, search toggle/expandable bar, notification bell, and profile menu.
 class MobileTreeHeader extends StatelessWidget {
   const MobileTreeHeader({
     super.key,
@@ -29,6 +29,12 @@ class MobileTreeHeader extends StatelessWidget {
     required this.onRefresh,
     required this.onEditDetails,
     required this.onLogout,
+    this.searchOpen = false,
+    this.searchController,
+    this.searchFocusNode,
+    this.onToggleSearch,
+    this.onSearchChanged,
+    this.onClearSearch,
   });
 
   final String title;
@@ -42,6 +48,12 @@ class MobileTreeHeader extends StatelessWidget {
   final VoidCallback onRefresh;
   final ValueChanged<TreeDetails> onEditDetails;
   final VoidCallback onLogout;
+  final bool searchOpen;
+  final TextEditingController? searchController;
+  final FocusNode? searchFocusNode;
+  final VoidCallback? onToggleSearch;
+  final ValueChanged<String>? onSearchChanged;
+  final VoidCallback? onClearSearch;
 
   Future<void> _openProfileMenu(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
@@ -135,11 +147,11 @@ class MobileTreeHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final topPadding = MediaQuery.paddingOf(context).top;
-    final compact = MediaQuery.sizeOf(context).width < 360;
+    final compact = MediaQuery.sizeOf(context).width < 380;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.15,
       child: Container(
-        padding: EdgeInsets.fromLTRB(12, topPadding + 6, 8, 10),
+        padding: EdgeInsets.fromLTRB(12, topPadding + 6, 8, searchOpen ? 12 : 10),
         decoration: const BoxDecoration(
           gradient: Brand.headerGradient,
           borderRadius: BorderRadius.vertical(bottom: Radius.circular(18)),
@@ -151,110 +163,215 @@ class MobileTreeHeader extends StatelessWidget {
             ),
           ],
         ),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const AppLogo(size: 42),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    l10n.appName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: Brand.headingFont,
-                      fontFamilyFallback: Brand.fontFallbacks,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      height: 1.15,
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (title.isNotEmpty && title != l10n.appName)
-                          Text(
-                            '$title ',
-                            maxLines: 1,
-                            style: const TextStyle(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                              height: 1.2,
-                            ),
-                          ),
-                        Text(
-                          l10n.familyTree,
-                          maxLines: 1,
-                          style: const TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w800,
-                            color: Brand.goldBright,
-                            height: 1.2,
-                          ),
+            Row(
+              children: [
+                const AppLogo(size: 40),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        l10n.appName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: Brand.headingFont,
+                          fontFamilyFallback: Brand.fontFallbacks,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                          height: 1.15,
                         ),
-                      ],
+                      ),
+                      const SizedBox(height: 1),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (title.isNotEmpty && title != l10n.appName)
+                              Text(
+                                '$title ',
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                  height: 1.2,
+                                ),
+                              ),
+                            Text(
+                              l10n.familyTree,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: Brand.goldBright,
+                                height: 1.2,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 4),
+                _MemberCountPill(count: memberCount, compact: compact),
+                if (onToggleSearch != null) ...[
+                  const SizedBox(width: 2),
+                  IconButton(
+                    tooltip: l10n.searchMembersTooltip,
+                    onPressed: onToggleSearch,
+                    padding: EdgeInsets.zero,
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size.square(38),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: searchOpen
+                            ? Brand.gold.withValues(alpha: 0.28)
+                            : Colors.white.withValues(alpha: 0.14),
+                        border: Border.all(
+                          color: searchOpen
+                              ? Brand.goldBright
+                              : Colors.white.withValues(alpha: 0.78),
+                          width: 1.3,
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.search_rounded,
+                        color: Colors.white,
+                        size: 18,
+                      ),
                     ),
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(width: 6),
-            _MemberCountPill(count: memberCount, compact: compact),
-            const SizedBox(width: 2),
-            IconButton(
-              tooltip: l10n.joinRequestsTooltip,
-              style: IconButton.styleFrom(
-                padding: EdgeInsets.zero,
-                minimumSize: const Size.square(40),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              onPressed: onOpenNotifications,
-              icon: Badge(
-                isLabelVisible: pendingRequests > 0,
-                backgroundColor: Brand.rose,
-                textColor: Colors.white,
-                label: Text('$pendingRequests'),
-                child: const Icon(
-                  Icons.notifications_outlined,
-                  color: Colors.white,
-                  size: 21,
-                ),
-              ),
-            ),
-            IconButton(
-              tooltip: l10n.accountAndOptions,
-              onPressed: () => _openProfileMenu(context),
-              padding: EdgeInsets.zero,
-              style: IconButton.styleFrom(
-                minimumSize: const Size.square(40),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              icon: Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.14),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    width: 1.5,
+                IconButton(
+                  tooltip: l10n.joinRequestsTooltip,
+                  style: IconButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size.square(38),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: onOpenNotifications,
+                  icon: Badge(
+                    isLabelVisible: pendingRequests > 0,
+                    backgroundColor: Brand.rose,
+                    textColor: Colors.white,
+                    label: Text('$pendingRequests'),
+                    child: const Icon(
+                      Icons.notifications_outlined,
+                      color: Colors.white,
+                      size: 21,
+                    ),
                   ),
                 ),
-                child: const Icon(
-                  Icons.person_outline_rounded,
-                  color: Colors.white,
-                  size: 19,
+                IconButton(
+                  tooltip: l10n.accountAndOptions,
+                  onPressed: () => _openProfileMenu(context),
+                  padding: EdgeInsets.zero,
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size.square(38),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(alpha: 0.14),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        width: 1.4,
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.person_outline_rounded,
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                  ),
                 ),
-              ),
+              ],
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 210),
+              curve: Curves.easeOutCubic,
+              child: searchOpen
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: TextField(
+                        controller: searchController,
+                        focusNode: searchFocusNode,
+                        onChanged: onSearchChanged,
+                        textInputAction: TextInputAction.search,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: Brand.navy,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: l10n.searchFamilyMemberHint,
+                          hintStyle: const TextStyle(
+                            fontSize: 13.5,
+                            color: Brand.slate500,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          filled: true,
+                          fillColor: Colors.white,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          prefixIcon: const Icon(
+                            Icons.search_rounded,
+                            color: Brand.tealDeep,
+                            size: 20,
+                          ),
+                          suffixIcon: IconButton(
+                            tooltip: l10n.clearSearch,
+                            onPressed: onClearSearch,
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              color: Brand.slate600,
+                              size: 19,
+                            ),
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: const BorderSide(
+                              color: Brand.mintBorder,
+                            ),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: const BorderSide(
+                              color: Brand.mintBorder,
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: const BorderSide(
+                              color: Brand.gold,
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
             ),
           ],
         ),

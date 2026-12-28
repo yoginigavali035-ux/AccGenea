@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -45,13 +43,7 @@ Future<void> showMemberDetailsSheet(
             Positioned.fill(
               child: GestureDetector(
                 onTap: () => Navigator.of(context).maybePop(),
-                child: FadeTransition(
-                  opacity: curved,
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-                    child: const SizedBox.expand(),
-                  ),
-                ),
+                child: const SizedBox.expand(),
               ),
             ),
             Align(

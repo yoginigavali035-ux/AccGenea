@@ -143,10 +143,11 @@ class _VanshavaliPreviewScreenState extends State<VanshavaliPreviewScreen> {
   }
 
   String _formatTitle(AppLocalizations l10n) => switch (widget.options.format) {
-    VanshavaliPdfFormat.cardLayout => l10n.pdfCardPortraitTitle,
-    VanshavaliPdfFormat.lineByLine => l10n.pdfLineByLine,
-    VanshavaliPdfFormat.letterhead => l10n.pdfLetterhead,
-    VanshavaliPdfFormat.treeDiagram => l10n.pdfTreeDiagram,
+    VanshavaliPdfFormat.treeDiagram => l10n.pdfFormatTreeGraph,
+    VanshavaliPdfFormat.letterhead => l10n.pdfFormatMemberList,
+    VanshavaliPdfFormat.cardLayout => l10n.pdfFormatGenerationReport,
+    VanshavaliPdfFormat.familySummary => l10n.pdfFormatFamilySummary,
+    VanshavaliPdfFormat.lineByLine => l10n.pdfFormatCompleteVanshavali,
   };
 
   String _modeTitle(AppLocalizations l10n) => switch (widget.options.colorMode) {

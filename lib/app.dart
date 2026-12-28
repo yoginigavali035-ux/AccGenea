@@ -10,11 +10,13 @@ import 'core/app_languages.dart';
 import 'core/photo_cache.dart';
 import 'core/theme.dart';
 import 'l10n/app_localizations.dart';
+import 'repositories/admin_repository.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/join_request_repository.dart';
 import 'repositories/people_repository.dart';
 import 'repositories/system_repository.dart';
 import 'repositories/tree_repository.dart';
+import 'screens/admin_dashboard_screen.dart';
 import 'screens/auth_screen.dart';
 import 'screens/connection_error_screen.dart';
 import 'screens/home_screen.dart';
@@ -24,6 +26,7 @@ import 'state/auth_controller.dart';
 import 'state/locale_controller.dart';
 import 'state/name_localization_controller.dart';
 import 'state/tree_controller.dart';
+import 'state/tree_layout_controller.dart';
 
 class GenealogyApp extends StatefulWidget {
   const GenealogyApp({
@@ -31,11 +34,13 @@ class GenealogyApp extends StatefulWidget {
     required this.api,
     this.localeController,
     this.nameController,
+    this.treeLayoutController,
   });
 
   final ApiClient api;
   final LocaleController? localeController;
   final NameLocalizationController? nameController;
+  final TreeLayoutController? treeLayoutController;
 
   @override
   State<GenealogyApp> createState() => _GenealogyAppState();
@@ -45,6 +50,7 @@ class _GenealogyAppState extends State<GenealogyApp> {
   final _navigatorKey = GlobalKey<NavigatorState>();
 
   late final _system = SystemRepository(widget.api);
+  late final _admin = AdminRepository(widget.api);
   late final _people = PeopleRepository(widget.api);
   late final _tree = TreeRepository(widget.api);
   late final _joinRequests = JoinRequestRepository(widget.api);
@@ -57,6 +63,9 @@ class _GenealogyAppState extends State<GenealogyApp> {
   late final bool _ownsNameController = widget.nameController == null;
   late final NameLocalizationController _nameController =
       widget.nameController ?? NameLocalizationController();
+  late final bool _ownsTreeLayoutController = widget.treeLayoutController == null;
+  late final TreeLayoutController _treeLayoutController =
+      widget.treeLayoutController ?? TreeLayoutController();
 
   String? _sessionKey;
 
@@ -68,12 +77,15 @@ class _GenealogyAppState extends State<GenealogyApp> {
     if (_ownsNameController) {
       unawaited(_nameController.restore());
     }
+    if (_ownsTreeLayoutController) {
+      unawaited(_treeLayoutController.restore());
+    }
   }
 
-  /// Another user or tree: drop loaded data and any open detail screens.
+  /// Another user, tree, or role: drop loaded data and any open detail screens.
   void _onAuthChanged() {
     final user = _auth.user;
-    final key = user == null ? null : '${user.id}/${user.treeId}';
+    final key = user == null ? null : '${user.id}/${user.treeId}/${user.role}';
     if (key == _sessionKey) return;
     _sessionKey = key;
     _photoCache.clear();
@@ -92,6 +104,9 @@ class _GenealogyAppState extends State<GenealogyApp> {
     if (_ownsNameController) {
       _nameController.dispose();
     }
+    if (_ownsTreeLayoutController) {
+      _treeLayoutController.dispose();
+    }
     super.dispose();
   }
 
@@ -100,6 +115,7 @@ class _GenealogyAppState extends State<GenealogyApp> {
     return MultiProvider(
       providers: [
         Provider.value(value: _system),
+        Provider.value(value: _admin),
         Provider.value(value: _people),
         Provider.value(value: _tree),
         Provider.value(value: _joinRequests),
@@ -108,6 +124,7 @@ class _GenealogyAppState extends State<GenealogyApp> {
         ChangeNotifierProvider.value(value: _treeController),
         ChangeNotifierProvider.value(value: _localeController),
         ChangeNotifierProvider.value(value: _nameController),
+        ChangeNotifierProvider.value(value: _treeLayoutController),
       ],
       child: AnimatedBuilder(
         animation: _localeController,
@@ -160,6 +177,8 @@ class _GateState extends State<_Gate> {
       AuthStatus.loading => const SplashScreen(),
       AuthStatus.unreachable => const ConnectionErrorScreen(),
       AuthStatus.signedOut => const AuthScreen(),
+      AuthStatus.signedIn when auth.user!.isAdmin =>
+        const AdminDashboardScreen(),
       AuthStatus.signedIn when auth.user!.hasTree => const HomeScreen(),
       AuthStatus.signedIn => const OnboardingScreen(),
     };

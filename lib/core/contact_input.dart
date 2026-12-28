@@ -28,10 +28,11 @@ ParsedContactInput? parseContactInput(String raw) {
 
   if (trimmed.contains('@')) {
     if (!isValidEmailAddress(trimmed)) return null;
+    final normalized = trimmed.toLowerCase();
     return ParsedContactInput(
       kind: RegistrationContactKind.email,
-      email: trimmed,
-      display: trimmed,
+      email: normalized,
+      display: normalized,
     );
   }
 

@@ -186,4 +186,25 @@ void main() {
       expect(await offline.checkConnection(), isFalse);
     },
   );
+
+  test(
+    'saves JSON body token when set-cookie header is absent and sends Cookie + Bearer headers',
+    () async {
+      final api = client(
+        (_) => http.Response(
+          jsonEncode({'token': 'body.jwt.token', 'user': {'id': 'u1'}}),
+          200,
+        ),
+      );
+      await api.post('/api/auth/login', body: {}, authenticated: false);
+      await api.get('/api/auth/me');
+
+      expect(store.token, 'body.jwt.token');
+      expect(requests.last.headers['Cookie'], 'token=body.jwt.token');
+      expect(
+        requests.last.headers['Authorization'],
+        'Bearer body.jwt.token',
+      );
+    },
+  );
 }

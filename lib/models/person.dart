@@ -192,6 +192,44 @@ class Person {
     hasKul: hasKul,
     hasGotra: hasGotra,
   );
+
+  /// Returns a copy with [generation] applied while preserving all other fields.
+  Person withGeneration(int? generation) => Person(
+    id: id,
+    name: name,
+    gender: gender,
+    dateOfBirth: dateOfBirth,
+    birthplace: birthplace,
+    marriageDate: marriageDate,
+    deathDate: deathDate,
+    currentPlace: currentPlace,
+    contactNumber: contactNumber,
+    email: email,
+    currentAddress: currentAddress,
+    notes: notes,
+    maidenName: maidenName,
+    parentsVillage: parentsVillage,
+    nativeVillage: nativeVillage,
+    kul: kul,
+    gotra: gotra,
+    photoUrl: photoUrl,
+    parents: parents,
+    spouses: spouses,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+    isClaimed: isClaimed,
+    canEdit: canEdit,
+    canDelete: canDelete,
+    level: level,
+    generation: generation,
+    relationToUser: relationToUser,
+    isSelf: isSelf,
+    hasContactNumber: hasContactNumber,
+    hasCurrentAddress: hasCurrentAddress,
+    hasNativeVillage: hasNativeVillage,
+    hasKul: hasKul,
+    hasGotra: hasGotra,
+  );
 }
 
 /// The editable person fields accepted by the create and update endpoints.

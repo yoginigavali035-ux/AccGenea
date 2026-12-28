@@ -4,10 +4,11 @@ import '../core/theme.dart';
 
 /// Available Vanshavali document layouts.
 enum VanshavaliPdfFormat {
-  cardLayout,
-  lineByLine,
-  letterhead,
   treeDiagram,
+  letterhead,
+  cardLayout,
+  familySummary,
+  lineByLine,
 }
 
 /// Print output color modes.
@@ -21,7 +22,7 @@ enum PdfColorMode {
 /// sharing a Vanshavali PDF.
 class VanshavaliExportOptions {
   const VanshavaliExportOptions({
-    this.format = VanshavaliPdfFormat.cardLayout,
+    this.format = VanshavaliPdfFormat.treeDiagram,
     this.colorMode = PdfColorMode.color,
   });
 

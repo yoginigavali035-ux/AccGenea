@@ -1107,6 +1107,50 @@ class AppLocalizationsMl extends AppLocalizations {
       'Stacked generation cards with branch lines';
 
   @override
+  String get chooseTreeLayoutTitle => 'Choose Family Tree Layout';
+
+  @override
+  String get chooseTreeLayoutSubtitle =>
+      'View your family tree in different visual styles.';
+
+  @override
+  String get layoutClassicTitle => 'Classic Family Tree';
+
+  @override
+  String get layoutClassicDesc =>
+      'Traditional top-to-bottom view by generations.';
+
+  @override
+  String get layoutHorizontalTitle => 'Horizontal Family Tree';
+
+  @override
+  String get layoutHorizontalDesc => 'Generations flow from left to right.';
+
+  @override
+  String get layoutRadialTitle => 'Radial Family Tree';
+
+  @override
+  String get layoutRadialDesc =>
+      'Selected person at the center with relations around.';
+
+  @override
+  String get layoutCompactTitle => 'Compact Hierarchy';
+
+  @override
+  String get layoutCompactDesc =>
+      'Space-saving view with smaller cards for large families.';
+
+  @override
+  String get layoutGenerationCardTitle => 'Generation Card Tree';
+
+  @override
+  String get layoutGenerationCardDesc =>
+      'Clear, card-based tree with generation-wise members.';
+
+  @override
+  String get applyLayout => 'Apply';
+
+  @override
   String get resetFilters => 'Reset filters';
 
   @override
@@ -1117,6 +1161,18 @@ class AppLocalizationsMl extends AppLocalizations {
 
   @override
   String get selfRelationLabel => 'Self';
+
+  @override
+  String get searchFamilyMemberHint => 'Search family member...';
+
+  @override
+  String get searchMembersTooltip => 'Search';
+
+  @override
+  String get noFamilyMembersFound => 'No family members found';
+
+  @override
+  String get allGenerations => 'All Generations';
 
   @override
   String get privacyPolicy => 'Privacy policy';
@@ -1135,4 +1191,70 @@ class AppLocalizationsMl extends AppLocalizations {
   String couldNotOpen(String address) {
     return 'Could not open $address';
   }
+
+  @override
+  String get printPdfButton => 'Print PDF';
+
+  @override
+  String get editDetailsButton => 'Edit Details';
+
+  @override
+  String get downloadPdfButton => 'Download PDF';
+
+  @override
+  String get pdfShareFailed => 'Could not share the Vanshavali PDF.';
+
+  @override
+  String get pdfDownloadFailed => 'Could not download the Vanshavali PDF.';
+
+  @override
+  String get pdfOptionsTooltip => 'PDF format & preview';
+
+  @override
+  String get printOptionsButton => 'Print Options';
+
+  @override
+  String get selectPrintOptionTitle => 'Select Print Option';
+
+  @override
+  String get pdfFormatTreeGraph => 'Family Tree (Graph)';
+
+  @override
+  String get pdfFormatTreeGraphDesc =>
+      'Visual tree diagram with parent, spouse and generation links.';
+
+  @override
+  String get pdfFormatMemberList => 'Member List (Detailed)';
+
+  @override
+  String get pdfFormatMemberListDesc =>
+      'Structured table with serial no., name, gender, birth and relations.';
+
+  @override
+  String get pdfFormatGenerationReport => 'Generation Wise Report';
+
+  @override
+  String get pdfFormatGenerationReportDesc =>
+      'Separated generation sections with member counts and cards.';
+
+  @override
+  String get pdfFormatFamilySummary => 'Family Summary (Compact)';
+
+  @override
+  String get pdfFormatFamilySummaryDesc =>
+      'Compact overview of family details, generations and members.';
+
+  @override
+  String get pdfFormatCompleteVanshavali => 'Complete Vanshavali (PDF)';
+
+  @override
+  String get pdfFormatCompleteVanshavaliDesc =>
+      'Full family lineage across all generations and relationships.';
+
+  @override
+  String get selectPrintFormatPrompt =>
+      'Choose a print format and color mode below, then tap Download PDF or Preview & Print.';
+
+  @override
+  String get previewAndPrintButton => 'Preview & Print';
 }

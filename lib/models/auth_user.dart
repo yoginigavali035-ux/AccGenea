@@ -8,6 +8,8 @@ class AuthUser {
     required this.treeId,
     required this.rootPersonId,
     required this.membershipStatus,
+    this.role = 'user',
+    this.isBlocked = false,
     this.name = '',
     this.contactNumber = '',
     this.currentAddress = '',
@@ -26,13 +28,16 @@ class AuthUser {
       if (countryCode.isNotEmpty) countryCode,
       if (mobile.isNotEmpty) mobile,
     ].join(' ').trim();
+    final rawRole = (json['role'] as String? ?? 'user').trim().toLowerCase();
 
     return AuthUser(
-      id: json['id'] as String,
+      id: (json['id'] ?? json['_id']) as String,
       email: json['email'] as String? ?? '',
       treeId: json['treeId'] as String?,
       rootPersonId: json['rootPersonId'] as String?,
       membershipStatus: MembershipStatus.parse(json['membershipStatus']),
+      role: rawRole.isEmpty ? 'user' : rawRole,
+      isBlocked: json['isBlocked'] as bool? ?? false,
       name: json['name'] as String? ?? '',
       contactNumber:
           directContact.isNotEmpty ? directContact : fallbackMobile,
@@ -50,6 +55,8 @@ class AuthUser {
   final String? treeId;
   final String? rootPersonId;
   final MembershipStatus membershipStatus;
+  final String role;
+  final bool isBlocked;
   final String name;
   final String contactNumber;
   final String currentAddress;
@@ -58,6 +65,8 @@ class AuthUser {
   final String district;
   final String taluka;
   final String nativeVillage;
+
+  bool get isAdmin => role == 'admin';
 
   bool get hasTree =>
       membershipStatus == MembershipStatus.approved && rootPersonId != null;

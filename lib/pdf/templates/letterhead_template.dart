@@ -243,7 +243,7 @@ void renderLetterheadTemplate(PdfDocumentContext ctx, PdfPageCanvas writer) {
       final cells = [
         '$serial',
         ctx.resolvePersonName(person),
-        ctx.relationOf(person),
+        '${ctx.relationOf(person)}\n(${ctx.genderText(person)})',
         dob,
         birthplace,
         occupation,

@@ -99,7 +99,8 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegates.
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -107,7 +108,9 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        ...GlobalMaterialLocalizations.delegates,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -2081,6 +2084,84 @@ abstract class AppLocalizations {
   /// **'Stacked generation cards with branch lines'**
   String get treeLayoutBranchesDesc;
 
+  /// No description provided for @chooseTreeLayoutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Family Tree Layout'**
+  String get chooseTreeLayoutTitle;
+
+  /// No description provided for @chooseTreeLayoutSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'View your family tree in different visual styles.'**
+  String get chooseTreeLayoutSubtitle;
+
+  /// No description provided for @layoutClassicTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic Family Tree'**
+  String get layoutClassicTitle;
+
+  /// No description provided for @layoutClassicDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Traditional top-to-bottom view by generations.'**
+  String get layoutClassicDesc;
+
+  /// No description provided for @layoutHorizontalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Horizontal Family Tree'**
+  String get layoutHorizontalTitle;
+
+  /// No description provided for @layoutHorizontalDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Generations flow from left to right.'**
+  String get layoutHorizontalDesc;
+
+  /// No description provided for @layoutRadialTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Radial Family Tree'**
+  String get layoutRadialTitle;
+
+  /// No description provided for @layoutRadialDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected person at the center with relations around.'**
+  String get layoutRadialDesc;
+
+  /// No description provided for @layoutCompactTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact Hierarchy'**
+  String get layoutCompactTitle;
+
+  /// No description provided for @layoutCompactDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Space-saving view with smaller cards for large families.'**
+  String get layoutCompactDesc;
+
+  /// No description provided for @layoutGenerationCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Generation Card Tree'**
+  String get layoutGenerationCardTitle;
+
+  /// No description provided for @layoutGenerationCardDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear, card-based tree with generation-wise members.'**
+  String get layoutGenerationCardDesc;
+
+  /// No description provided for @applyLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get applyLayout;
+
   /// No description provided for @resetFilters.
   ///
   /// In en, this message translates to:
@@ -2104,6 +2185,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Self'**
   String get selfRelationLabel;
+
+  /// No description provided for @searchFamilyMemberHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search family member...'**
+  String get searchFamilyMemberHint;
+
+  /// No description provided for @searchMembersTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get searchMembersTooltip;
+
+  /// No description provided for @noFamilyMembersFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No family members found'**
+  String get noFamilyMembersFound;
+
+  /// No description provided for @allGenerations.
+  ///
+  /// In en, this message translates to:
+  /// **'All Generations'**
+  String get allGenerations;
 
   /// No description provided for @privacyPolicy.
   ///
@@ -2134,6 +2239,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not open {address}'**
   String couldNotOpen(String address);
+
+  /// No description provided for @printPdfButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Print PDF'**
+  String get printPdfButton;
+
+  /// No description provided for @editDetailsButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Details'**
+  String get editDetailsButton;
+
+  /// No description provided for @downloadPdfButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Download PDF'**
+  String get downloadPdfButton;
+
+  /// No description provided for @pdfShareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not share the Vanshavali PDF.'**
+  String get pdfShareFailed;
+
+  /// No description provided for @pdfDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not download the Vanshavali PDF.'**
+  String get pdfDownloadFailed;
+
+  /// No description provided for @pdfOptionsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF format & preview'**
+  String get pdfOptionsTooltip;
+
+  /// No description provided for @printOptionsButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Print Options'**
+  String get printOptionsButton;
+
+  /// No description provided for @selectPrintOptionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Print Option'**
+  String get selectPrintOptionTitle;
+
+  /// No description provided for @pdfFormatTreeGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Family Tree (Graph)'**
+  String get pdfFormatTreeGraph;
+
+  /// No description provided for @pdfFormatTreeGraphDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Visual tree diagram with parent, spouse and generation links.'**
+  String get pdfFormatTreeGraphDesc;
+
+  /// No description provided for @pdfFormatMemberList.
+  ///
+  /// In en, this message translates to:
+  /// **'Member List (Detailed)'**
+  String get pdfFormatMemberList;
+
+  /// No description provided for @pdfFormatMemberListDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Structured table with serial no., name, gender, birth and relations.'**
+  String get pdfFormatMemberListDesc;
+
+  /// No description provided for @pdfFormatGenerationReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Generation Wise Report'**
+  String get pdfFormatGenerationReport;
+
+  /// No description provided for @pdfFormatGenerationReportDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Separated generation sections with member counts and cards.'**
+  String get pdfFormatGenerationReportDesc;
+
+  /// No description provided for @pdfFormatFamilySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Family Summary (Compact)'**
+  String get pdfFormatFamilySummary;
+
+  /// No description provided for @pdfFormatFamilySummaryDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact overview of family details, generations and members.'**
+  String get pdfFormatFamilySummaryDesc;
+
+  /// No description provided for @pdfFormatCompleteVanshavali.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete Vanshavali (PDF)'**
+  String get pdfFormatCompleteVanshavali;
+
+  /// No description provided for @pdfFormatCompleteVanshavaliDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Full family lineage across all generations and relationships.'**
+  String get pdfFormatCompleteVanshavaliDesc;
+
+  /// No description provided for @selectPrintFormatPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a print format and color mode below, then tap Download PDF or Preview & Print.'**
+  String get selectPrintFormatPrompt;
+
+  /// No description provided for @previewAndPrintButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview & Print'**
+  String get previewAndPrintButton;
 }
 
 class _AppLocalizationsDelegate

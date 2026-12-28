@@ -37,14 +37,22 @@ class _AuthScreenState extends State<AuthScreen> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   final _otp = TextEditingController();
+  final _newPassword = TextEditingController();
+  final _confirmNewPassword = TextEditingController();
   bool _registering = false;
   bool _otpStep = false;
+  bool _otpFromOtpOnlyLogin = false;
+  bool _forgotStep = false;
+  bool _forgotOtpSent = false;
   int _cooldown = 0;
   Timer? _cooldownTimer;
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
+  bool _obscureNewPassword = true;
+  bool _obscureConfirmNew = true;
   bool _busy = false;
   String? _error;
+  String? _success;
 
   @override
   void dispose() {
@@ -54,6 +62,8 @@ class _AuthScreenState extends State<AuthScreen> {
     _password.dispose();
     _confirm.dispose();
     _otp.dispose();
+    _newPassword.dispose();
+    _confirmNewPassword.dispose();
     super.dispose();
   }
 
@@ -77,6 +87,14 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Future<void> _submit() async {
     if (_busy) return;
+    if (_forgotStep) {
+      if (_forgotOtpSent) {
+        await _submitForgotPasswordReset();
+      } else {
+        await _sendForgotPasswordOtp();
+      }
+      return;
+    }
     if (_otpStep) {
       if (_registering) {
         await _verifyRegisterOtp();
@@ -99,10 +117,200 @@ class _AuthScreenState extends State<AuthScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      _success = null;
     });
     final auth = context.read<AuthController>();
     try {
       await auth.login(parsed.email!, _password.text);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      final lowerMsg = e.message.toLowerCase();
+      final unverifiedEmail =
+          e.statusCode == 403 && lowerMsg.contains('verify your email');
+      if (unverifiedEmail) {
+        await _fallbackToSendLoginOtp(parsed, originalError: e.message);
+        return;
+      }
+      if (e.statusCode == 401) {
+        await _diagnoseEmailPasswordFailure(parsed, originalError: e.message);
+        return;
+      }
+      setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _diagnoseEmailPasswordFailure(
+    ParsedContactInput parsed, {
+    required String originalError,
+  }) async {
+    final auth = context.read<AuthController>();
+    try {
+      final res = await auth.sendLoginOtpWithNotice(
+        email: parsed.email,
+        countryCode: parsed.countryCode,
+        mobileNumber: parsed.mobileNumber,
+        password: _password.text,
+      );
+      if (!mounted) return;
+      if (res.dispatched) {
+        setState(() {
+          _otpStep = true;
+          _otpFromOtpOnlyLogin = false;
+        });
+        _startCooldown(res.cooldownSeconds);
+        return;
+      }
+      setState(() => _error = originalError);
+    } on ApiException catch (probeError) {
+      if (!mounted) return;
+      final probeMsg = probeError.message.trim();
+      final isGenericMismatch =
+          probeError.statusCode == 401 &&
+          probeMsg.toLowerCase().contains('invalid credentials');
+      setState(() {
+        _error = isGenericMismatch || probeMsg.isEmpty
+            ? originalError
+            : probeMsg;
+      });
+    }
+  }
+
+  Future<void> _fallbackToSendLoginOtp(
+    ParsedContactInput parsed, {
+    required String originalError,
+  }) async {
+    final auth = context.read<AuthController>();
+    try {
+      final res = await auth.sendLoginOtpWithNotice(
+        email: parsed.email,
+        countryCode: parsed.countryCode,
+        mobileNumber: parsed.mobileNumber,
+        password: _password.text,
+      );
+      if (!mounted) return;
+      if (res.dispatched) {
+        setState(() {
+          _otpStep = true;
+          _otpFromOtpOnlyLogin = false;
+        });
+        _startCooldown(res.cooldownSeconds);
+        return;
+      }
+      setState(() => _error = originalError);
+    } on ApiException catch (otpErr) {
+      if (mounted) setState(() => _error = otpErr.message);
+    }
+  }
+
+  Future<void> _sendOtpOnlyLogin() async {
+    final l10n = AppLocalizations.of(context);
+    final parsed = parseContactInput(_contact.text);
+    if (parsed == null) {
+      setState(() => _error = l10n.invalidContactOrEmailError);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _success = null;
+    });
+    final auth = context.read<AuthController>();
+    try {
+      final cooldown = await auth.sendPasswordlessLoginOtp(
+        email: parsed.email,
+        countryCode: parsed.countryCode,
+        mobileNumber: parsed.mobileNumber,
+      );
+      if (!mounted) return;
+      setState(() {
+        _otpStep = true;
+        _otpFromOtpOnlyLogin = true;
+      });
+      _startCooldown(cooldown);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _sendForgotPasswordOtp() async {
+    final l10n = AppLocalizations.of(context);
+    final parsed = parseContactInput(_contact.text);
+    if (parsed == null) {
+      setState(() => _error = l10n.invalidContactOrEmailError);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _success = null;
+    });
+    final auth = context.read<AuthController>();
+    try {
+      final cooldown = await auth.sendForgotPasswordOtp(
+        email: parsed.email,
+        countryCode: parsed.countryCode,
+        mobileNumber: parsed.mobileNumber,
+      );
+      if (!mounted) return;
+      setState(() => _forgotOtpSent = true);
+      _startCooldown(cooldown);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _submitForgotPasswordReset() async {
+    final l10n = AppLocalizations.of(context);
+    final parsed = parseContactInput(_contact.text);
+    if (parsed == null) {
+      setState(() => _error = l10n.invalidContactOrEmailError);
+      return;
+    }
+    final code = _otp.text.trim();
+    if (code.length != 6) {
+      setState(() => _error = l10n.invalidOtpError);
+      return;
+    }
+    if (_newPassword.text.length < 6) {
+      setState(() => _error = l10n.passwordLengthError);
+      return;
+    }
+    if (_newPassword.text != _confirmNewPassword.text) {
+      setState(() => _error = l10n.passwordsMismatchError);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _success = null;
+    });
+    final auth = context.read<AuthController>();
+    try {
+      final msg = await auth.resetPassword(
+        email: parsed.email,
+        countryCode: parsed.countryCode,
+        mobileNumber: parsed.mobileNumber,
+        otp: code,
+        newPassword: _newPassword.text,
+      );
+      if (!mounted) return;
+      _otp.clear();
+      _newPassword.clear();
+      _confirmNewPassword.clear();
+      _password.clear();
+      _cooldownTimer?.cancel();
+      setState(() {
+        _forgotStep = false;
+        _forgotOtpSent = false;
+        _cooldown = 0;
+        _success = msg;
+      });
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -114,6 +322,7 @@ class _AuthScreenState extends State<AuthScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      _success = null;
     });
     final auth = context.read<AuthController>();
     try {
@@ -124,7 +333,10 @@ class _AuthScreenState extends State<AuthScreen> {
         password: _password.text,
       );
       if (!mounted) return;
-      setState(() => _otpStep = true);
+      setState(() {
+        _otpStep = true;
+        _otpFromOtpOnlyLogin = false;
+      });
       _startCooldown(cooldown);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -302,9 +514,9 @@ class _AuthScreenState extends State<AuthScreen> {
                           Padding(
                             padding: EdgeInsets.fromLTRB(
                               20,
-                              compact ? 10 : 18,
+                              compact ? 6 : 18,
                               20,
-                              12,
+                              compact ? 8 : 12,
                             ),
                             child: Center(
                               child: ConstrainedBox(
@@ -332,7 +544,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget _buildCard(String? authError, bool compact) {
     final l10n = AppLocalizations.of(context);
     return Container(
-      padding: EdgeInsets.fromLTRB(22, compact ? 20 : 26, 22, compact ? 18 : 22),
+      padding: EdgeInsets.fromLTRB(22, compact ? 14 : 26, 22, compact ? 12 : 22),
       decoration: BoxDecoration(
         color: const Color(0xFFFFFEFA),
         borderRadius: BorderRadius.circular(28),
@@ -353,7 +565,9 @@ class _AuthScreenState extends State<AuthScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                _registering ? l10n.createAccountTitle : l10n.welcomeBack,
+                _forgotStep
+                    ? 'Reset password'
+                    : (_registering ? l10n.createAccountTitle : l10n.welcomeBack),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: Brand.headingFont,
@@ -374,7 +588,11 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                _registering ? l10n.registerContactSubtitle : l10n.signInSubtitle,
+                _forgotStep
+                    ? 'Enter your registered Email or WhatsApp number to receive a 6-digit reset OTP.'
+                    : (_registering
+                          ? l10n.registerContactSubtitle
+                          : l10n.signInSubtitle),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 14,
@@ -382,9 +600,32 @@ class _AuthScreenState extends State<AuthScreen> {
                   height: 1.35,
                 ),
               ),
-              const SizedBox(height: 18),
+              SizedBox(height: compact ? 10 : 18),
               ErrorBanner(_error ?? authError),
-              if (_otpStep) ...[
+              if (_success != null)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Brand.softGreen,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Brand.mintBorder),
+                  ),
+                  child: Text(
+                    _success!,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Brand.emeraldDeep,
+                    ),
+                  ),
+                ),
+              if (_forgotStep) ...[
+                _buildForgotPasswordStep(l10n),
+              ] else if (_otpStep) ...[
                 _buildOtpVerificationStep(l10n),
               ] else ...[
                 if (_registering) ...[
@@ -408,16 +649,18 @@ class _AuthScreenState extends State<AuthScreen> {
                 ],
                 TextFormField(
                   controller: _contact,
-                  keyboardType: TextInputType.emailAddress,
+                  keyboardType: TextInputType.text,
+                  autocorrect: false,
+                  enableSuggestions: false,
                   autofillHints: const [AutofillHints.email],
                   textInputAction: TextInputAction.next,
                   decoration: _inputDecoration(
-                    hint: _registering
-                        ? l10n.emailOrWhatsappHint
-                        : l10n.emailLabel,
+                    hint: l10n.emailOrWhatsappHint,
                     icon: Icons.mail_outline_rounded,
                   ).copyWith(
-                    labelText: _registering ? l10n.emailOrWhatsappLabel : null,
+                    labelText: _registering
+                        ? l10n.emailOrWhatsappLabel
+                        : l10n.emailLabel,
                   ),
                   validator: (v) {
                     final parsed = parseContactInput(v ?? '');
@@ -472,6 +715,68 @@ class _AuthScreenState extends State<AuthScreen> {
                         : null;
                   },
                 ),
+                if (!_registering) ...[
+                  const SizedBox(height: 6),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 2,
+                    children: [
+                      TextButton.icon(
+                        onPressed: _busy ? null : _sendOtpOnlyLogin,
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        icon: const Icon(
+                          Icons.pin_outlined,
+                          size: 15,
+                          color: _deepTeal,
+                        ),
+                        label: const Text(
+                          'Sign in with OTP instead',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: _deepTeal,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () => setState(() {
+                                _forgotStep = true;
+                                _forgotOtpSent = false;
+                                _otp.clear();
+                                _error = null;
+                                _success = null;
+                              }),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text(
+                          'Forgot password?',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: _emerald,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 if (_registering) ...[
                   const SizedBox(height: 14),
                   TextFormField(
@@ -504,7 +809,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         : l10n.passwordsMismatchError,
                   ),
                 ],
-                const SizedBox(height: 20),
+                SizedBox(height: compact ? 12 : 20),
                 FilledButton(
                   onPressed: _busy ? null : _submit,
                   style: FilledButton.styleFrom(
@@ -569,10 +874,14 @@ class _AuthScreenState extends State<AuthScreen> {
                       : () => setState(() {
                           _registering = !_registering;
                           _otpStep = false;
+                          _otpFromOtpOnlyLogin = false;
+                          _forgotStep = false;
+                          _forgotOtpSent = false;
                           _otp.clear();
                           _cooldownTimer?.cancel();
                           _cooldown = 0;
                           _error = null;
+                          _success = null;
                         }),
                   style: TextButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
@@ -735,6 +1044,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   ? null
                   : () => setState(() {
                       _otpStep = false;
+                      _otpFromOtpOnlyLogin = false;
                       _otp.clear();
                       _error = null;
                     }),
@@ -753,11 +1063,214 @@ class _AuthScreenState extends State<AuthScreen> {
                   : () {
                       if (_registering) {
                         _sendRegisterOtp();
+                      } else if (_otpFromOtpOnlyLogin) {
+                        _sendOtpOnlyLogin();
                       } else {
                         final parsed = parseContactInput(_contact.text);
                         if (parsed != null) _sendLoginOtp(parsed);
                       }
                     },
+              child: Text(
+                _cooldown > 0
+                    ? l10n.resendOtpInSeconds(_cooldown)
+                    : l10n.resendOtp,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: _cooldown > 0 ? _secondaryText : _emerald,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildForgotPasswordStep(AppLocalizations l10n) {
+    final otpValid = _otp.text.trim().length == 6;
+    final target = _contact.text.trim();
+    if (!_forgotOtpSent) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _contact,
+            keyboardType: TextInputType.text,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: _inputDecoration(
+              hint: l10n.emailOrWhatsappHint,
+              icon: Icons.mail_outline_rounded,
+            ).copyWith(labelText: l10n.emailOrWhatsappLabel),
+          ),
+          const SizedBox(height: 18),
+          FilledButton(
+            onPressed: _busy ? null : _sendForgotPasswordOtp,
+            style: FilledButton.styleFrom(
+              backgroundColor: _emerald,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(double.infinity, 52),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(28),
+              ),
+            ),
+            child: Text(
+              _busy ? l10n.sendingOtp : 'Send Reset OTP',
+              style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Center(
+            child: TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => setState(() {
+                      _forgotStep = false;
+                      _forgotOtpSent = false;
+                      _error = null;
+                    }),
+              child: const Text(
+                'Back to Sign In',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: _secondaryText,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Brand.emeraldLight,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Brand.mintBorder),
+          ),
+          child: Text(
+            l10n.loginOtpNotice(target),
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: Brand.tealDeep,
+              height: 1.35,
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _otp,
+          keyboardType: TextInputType.number,
+          maxLength: 6,
+          textAlign: TextAlign.center,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          onChanged: (_) => setState(() {}),
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 8,
+            color: _darkText,
+          ),
+          decoration: _inputDecoration(
+            hint: '••••••',
+            icon: Icons.pin_outlined,
+          ).copyWith(labelText: l10n.sixDigitOtpLabel, counterText: ''),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _newPassword,
+          obscureText: _obscureNewPassword,
+          decoration: _inputDecoration(
+            hint: '••••••••',
+            icon: Icons.lock_outline_rounded,
+            suffixIcon: IconButton(
+              tooltip: _obscureNewPassword
+                  ? l10n.showPassword
+                  : l10n.hidePassword,
+              icon: Icon(
+                _obscureNewPassword
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                color: _darkText.withValues(alpha: 0.72),
+                size: 20,
+              ),
+              onPressed: () =>
+                  setState(() => _obscureNewPassword = !_obscureNewPassword),
+            ),
+          ).copyWith(labelText: l10n.passwordMinCharsLabel),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _confirmNewPassword,
+          obscureText: _obscureConfirmNew,
+          decoration: _inputDecoration(
+            hint: '••••••••',
+            icon: Icons.lock_outline_rounded,
+            suffixIcon: IconButton(
+              tooltip: _obscureConfirmNew
+                  ? l10n.showConfirmPassword
+                  : l10n.hideConfirmPassword,
+              icon: Icon(
+                _obscureConfirmNew
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                color: _darkText.withValues(alpha: 0.72),
+                size: 20,
+              ),
+              onPressed: () =>
+                  setState(() => _obscureConfirmNew = !_obscureConfirmNew),
+            ),
+          ).copyWith(labelText: l10n.confirmPasswordRequiredLabel),
+        ),
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: (_busy || !otpValid) ? null : _submitForgotPasswordReset,
+          style: FilledButton.styleFrom(
+            backgroundColor: _emerald,
+            foregroundColor: Colors.white,
+            minimumSize: const Size(double.infinity, 52),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+            ),
+          ),
+          child: Text(
+            _busy ? l10n.verifyingOtp : 'Verify OTP & Reset Password',
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 8,
+          children: [
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => setState(() {
+                      _forgotOtpSent = false;
+                      _otp.clear();
+                      _error = null;
+                    }),
+              child: Text(
+                l10n.editDetailsOrEmail,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: _secondaryText,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: (_busy || _cooldown > 0)
+                  ? null
+                  : _sendForgotPasswordOtp,
               child: Text(
                 _cooldown > 0
                     ? l10n.resendOtpInSeconds(_cooldown)
@@ -836,15 +1349,15 @@ class _BrandingHeader extends StatelessWidget {
               Padding(
                 padding: EdgeInsets.fromLTRB(
                   24,
-                  topInset + (compact ? 12 : 18),
+                  topInset + (compact ? 8 : 18),
                   24,
-                  compact ? 26 : 36,
+                  compact ? 22 : 36,
                 ),
                 child: Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      AppLogo(size: compact ? 96 : 150),
+                      AppLogo(size: compact ? 80 : 150),
                       SizedBox(height: compact ? 4 : 8),
                       Text(
                         AppLocalizations.of(context).productIdentity,

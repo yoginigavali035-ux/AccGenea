@@ -37,6 +37,7 @@ void main() {
     expect(find.text('Enter a valid email address.'), findsOneWidget);
     expect(find.text('Password is required.'), findsOneWidget);
 
+    await tester.ensureVisible(find.text("Don't have an account? Create one"));
     await tester.tap(find.text("Don't have an account? Create one"));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), '');
@@ -161,7 +162,8 @@ void main() {
       await tester.pumpWidget(GenealogyApp(api: api));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text("Don't have an account? Create one"));
+      await tester.ensureVisible(find.text("Don't have an account? Create one"));
+    await tester.tap(find.text("Don't have an account? Create one"));
       await tester.pumpAndSettle();
 
       // Website-aligned 4-field registration form (no duplicate Contact Number or Origin Location here).
@@ -526,7 +528,7 @@ void main() {
     await app.tap(find.text('Generation 2 (1)'));
     expect(find.text('Asha Patil'), findsOneWidget);
     await tester.dragUntilVisible(
-      find.text('Print / Save PDF'),
+      find.text('Download PDF'),
       find.byType(VanshavaliView),
       const Offset(0, -200),
     );
@@ -642,4 +644,301 @@ void main() {
     app.close();
     closeClients();
   }, skip: testApiUrl.isEmpty);
+
+  testWidgets(
+    'login normalizes email, handles wrong password, unverified email OTP verification, unset password diagnosis, Forgot Password reset, blocked account, and Sign in with OTP',
+    (tester) async {
+      final loginBodies = <Map<String, dynamic>>[];
+      final loginSendOtpBodies = <Map<String, dynamic>>[];
+      final otpSendBodies = <Map<String, dynamic>>[];
+      final otpVerifyBodies = <Map<String, dynamic>>[];
+      final resetBodies = <Map<String, dynamic>>[];
+
+      var scenario = 'valid';
+      final api = ApiClient(
+        sessionStore: MemorySessionStore(),
+        httpClient: MockClient((req) async {
+          final path = req.url.path;
+          final body = req.body.isEmpty
+              ? const <String, dynamic>{}
+              : jsonDecode(req.body) as Map<String, dynamic>;
+
+          if (req.method == 'POST' && path == '/api/auth/login') {
+            loginBodies.add(body);
+            switch (scenario) {
+              case 'wrong_password':
+              case 'unset_password':
+                return http.Response(
+                  jsonEncode({'message': 'Invalid email or password.'}),
+                  401,
+                );
+              case 'unverified_email':
+                return http.Response(
+                  jsonEncode({
+                    'message':
+                        'Please verify your email before using it to log in.',
+                  }),
+                  403,
+                );
+              case 'blocked':
+                return http.Response(
+                  jsonEncode({
+                    'message':
+                        'Your account has been blocked by an administrator.',
+                  }),
+                  403,
+                );
+              default:
+                return http.Response(
+                  jsonEncode({
+                    'user': {
+                      'id': 'u-gaurav',
+                      'name': 'Gaurav',
+                      'email': body['email'],
+                      'treeId': null,
+                      'rootPersonId': null,
+                      'membershipStatus': 'none',
+                      'role': 'user',
+                    },
+                    'token': 'jwt-normal',
+                  }),
+                  200,
+                );
+            }
+          }
+
+          if (req.method == 'POST' && path == '/api/auth/login/send-otp') {
+            loginSendOtpBodies.add(body);
+            if (scenario == 'unset_password') {
+              return http.Response(
+                jsonEncode({
+                  'message':
+                      'No password is set for this account yet. Use "Forgot password?" to set one.',
+                }),
+                401,
+              );
+            }
+            if (scenario == 'wrong_password') {
+              return http.Response(
+                jsonEncode({'message': 'Invalid credentials or password.'}),
+                401,
+              );
+            }
+            return http.Response(
+              jsonEncode({
+                'message': '6-digit OTP sent to your email.',
+                'cooldownSeconds': 30,
+              }),
+              200,
+            );
+          }
+
+          if (req.method == 'POST' && path == '/api/auth/otp/send') {
+            otpSendBodies.add(body);
+            return http.Response(
+              jsonEncode({
+                'message': '6-digit OTP sent to your email.',
+                'cooldownSeconds': 30,
+              }),
+              200,
+            );
+          }
+
+          if (req.method == 'POST' && path == '/api/auth/otp/verify') {
+            otpVerifyBodies.add(body);
+            return http.Response(
+              jsonEncode({
+                'user': {
+                  'id': 'u-gaurav',
+                  'name': 'Gaurav',
+                  'email': body['email'],
+                  'treeId': null,
+                  'rootPersonId': null,
+                  'membershipStatus': 'none',
+                  'role': 'user',
+                },
+                'token': 'jwt-otp-verified',
+              }),
+              200,
+            );
+          }
+
+          if (req.method == 'POST' && path == '/api/auth/forgot-password/reset') {
+            resetBodies.add(body);
+            scenario = 'valid';
+            return http.Response(
+              jsonEncode({
+                'message':
+                    'Password reset successfully. You can now sign in with your new password.',
+              }),
+              200,
+            );
+          }
+
+          if (req.method == 'GET' && path == '/api/auth/me') {
+            return http.Response(
+              jsonEncode({
+                'user': {
+                  'id': 'u-gaurav',
+                  'name': 'Gaurav',
+                  'email': 'gauravk2709@gmail.com',
+                  'treeId': null,
+                  'rootPersonId': null,
+                  'membershipStatus': 'none',
+                  'role': 'user',
+                },
+              }),
+              200,
+            );
+          }
+
+          if (req.method == 'GET' && path == '/api/locations/suggest') {
+            return http.Response(
+              jsonEncode({'suggestions': const [], 'similar': const []}),
+              200,
+            );
+          }
+          if (req.method == 'POST' && path == '/api/people/match') {
+            return http.Response(jsonEncode({'matches': const []}), 200);
+          }
+          return http.Response(jsonEncode(const {}), 200);
+        }),
+      );
+
+      await tester.pumpWidget(GenealogyApp(api: api));
+      await tester.pumpAndSettle();
+
+      // 1. Blocked account shows clear error message.
+      scenario = 'blocked';
+      await tester.enterText(
+        find.byType(TextField).at(0),
+        '  GauravK2709@gmail.com  ',
+      );
+      await tester.enterText(find.byType(TextField).at(1), 'secret123');
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
+      expect(loginBodies.last['email'], 'gauravk2709@gmail.com');
+      expect(
+        find.text('Your account has been blocked by an administrator.'),
+        findsOneWidget,
+      );
+
+      // 2. Wrong password preserves accurate error.
+      scenario = 'wrong_password';
+      await tester.ensureVisible(find.text('Sign In'));
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
+      expect(find.text('Invalid email or password.'), findsOneWidget);
+
+      // 3. Unset password surfaces Forgot password guidance instead of masking it.
+      scenario = 'unset_password';
+      await tester.ensureVisible(find.text('Sign In'));
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'No password is set for this account yet. Use "Forgot password?" to set one.',
+        ),
+        findsOneWidget,
+      );
+
+      // 4. Forgot password flow resets password and returns cleanly to Sign In.
+      await tester.ensureVisible(find.text('Forgot password?'));
+      await tester.tap(find.text('Forgot password?'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Send Reset OTP'));
+      await tester.tap(find.text('Send Reset OTP'));
+      await tester.pumpAndSettle();
+      expect(otpSendBodies.last['purpose'], 'forgot_password');
+      expect(otpSendBodies.last['email'], 'gauravk2709@gmail.com');
+
+      await tester.enterText(find.byType(TextField).at(0), '123456');
+      await tester.enterText(find.byType(TextField).at(1), 'newPass123');
+      await tester.enterText(find.byType(TextField).at(2), 'newPass123');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Verify OTP & Reset Password'));
+      await tester.tap(find.text('Verify OTP & Reset Password'));
+      await tester.pumpAndSettle();
+      expect(resetBodies.single['email'], 'gauravk2709@gmail.com');
+      expect(resetBodies.single['otp'], '123456');
+      expect(
+        find.textContaining('Password reset successfully.'),
+        findsOneWidget,
+      );
+
+      // 5. Unverified email automatically falls back to loginSendOtp -> OTP verify -> signs in.
+      scenario = 'unverified_email';
+      await tester.enterText(find.byType(TextField).at(1), 'newPass123');
+      await tester.ensureVisible(find.text('Sign In'));
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
+      expect(loginSendOtpBodies.last['email'], 'gauravk2709@gmail.com');
+      expect(find.text('Verify OTP & Sign in'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).last, '654321');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Verify OTP & Sign in'));
+      await tester.tap(find.text('Verify OTP & Sign in'));
+      await tester.pumpAndSettle();
+      expect(otpVerifyBodies.last['purpose'], 'login');
+      expect(otpVerifyBodies.last['email'], 'gauravk2709@gmail.com');
+      expect(find.text('Vanshavali setup'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Sign in with OTP option works directly for email accounts', (
+    tester,
+  ) async {
+    final otpSendBodies = <Map<String, dynamic>>[];
+    final api = ApiClient(
+      sessionStore: MemorySessionStore(),
+      httpClient: MockClient((req) async {
+        final path = req.url.path;
+        final body = req.body.isEmpty
+            ? const <String, dynamic>{}
+            : jsonDecode(req.body) as Map<String, dynamic>;
+        if (req.method == 'POST' && path == '/api/auth/otp/send') {
+          otpSendBodies.add(body);
+          return http.Response(jsonEncode({'cooldownSeconds': 30}), 200);
+        }
+        if (req.method == 'POST' && path == '/api/auth/otp/verify') {
+          return http.Response(
+            jsonEncode({
+              'user': {
+                'id': 'u-gaurav',
+                'name': 'Gaurav',
+                'email': body['email'],
+                'treeId': null,
+                'rootPersonId': null,
+                'membershipStatus': 'none',
+                'role': 'user',
+              },
+              'token': 'jwt-otp-only',
+            }),
+            200,
+          );
+        }
+        return http.Response(jsonEncode(const {}), 200);
+      }),
+    );
+
+    await tester.pumpWidget(GenealogyApp(api: api));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(TextField).at(0),
+      'GauravK2709@gmail.com',
+    );
+    await tester.tap(find.text('Sign in with OTP instead'));
+    await tester.pumpAndSettle();
+    expect(otpSendBodies.single['purpose'], 'login');
+    expect(otpSendBodies.single['email'], 'gauravk2709@gmail.com');
+
+    await tester.enterText(find.byType(TextField).last, '112233');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Verify OTP & Sign in'));
+    await tester.tap(find.text('Verify OTP & Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vanshavali setup'), findsOneWidget);
+  });
 }

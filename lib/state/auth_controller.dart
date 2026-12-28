@@ -67,6 +67,55 @@ class AuthController extends ChangeNotifier {
     password: password,
   );
 
+  Future<({int cooldownSeconds, String message, bool dispatched})>
+  sendLoginOtpWithNotice({
+    String? email,
+    String? countryCode,
+    String? mobileNumber,
+    required String password,
+  }) => _repository.loginSendOtpDetails(
+    email: email,
+    countryCode: countryCode,
+    mobileNumber: mobileNumber,
+    password: password,
+  );
+
+  Future<int> sendPasswordlessLoginOtp({
+    String? email,
+    String? countryCode,
+    String? mobileNumber,
+  }) => _repository.sendOtp(
+    purpose: 'login',
+    email: email,
+    countryCode: countryCode,
+    mobileNumber: mobileNumber,
+  );
+
+  Future<int> sendForgotPasswordOtp({
+    String? email,
+    String? countryCode,
+    String? mobileNumber,
+  }) => _repository.sendOtp(
+    purpose: 'forgot_password',
+    email: email,
+    countryCode: countryCode,
+    mobileNumber: mobileNumber,
+  );
+
+  Future<String> resetPassword({
+    String? email,
+    String? countryCode,
+    String? mobileNumber,
+    required String otp,
+    required String newPassword,
+  }) => _repository.resetPassword(
+    email: email,
+    countryCode: countryCode,
+    mobileNumber: mobileNumber,
+    otp: otp,
+    newPassword: newPassword,
+  );
+
   Future<void> verifyLoginOtp({
     String? email,
     String? countryCode,

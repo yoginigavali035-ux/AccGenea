@@ -69,7 +69,10 @@ class ApiClient {
     );
     final request = http.Request('GET', uri);
     final sentToken = authenticated ? _token : null;
-    if (sentToken != null) request.headers['Cookie'] = 'token=$sentToken';
+    if (sentToken != null) {
+      request.headers['Cookie'] = 'token=$sentToken';
+      request.headers['Authorization'] = 'Bearer $sentToken';
+    }
 
     final http.Response response;
     try {
@@ -113,7 +116,10 @@ class ApiClient {
     final request = http.MultipartRequest('POST', uri)
       ..headers['Accept'] = 'application/json';
     final sentToken = authenticated ? _token : null;
-    if (sentToken != null) request.headers['Cookie'] = 'token=$sentToken';
+    if (sentToken != null) {
+      request.headers['Cookie'] = 'token=$sentToken';
+      request.headers['Authorization'] = 'Bearer $sentToken';
+    }
 
     request.files.add(
       http.MultipartFile.fromBytes(
@@ -138,8 +144,8 @@ class ApiClient {
     }
 
     debugPrint('[API] POST multipart $uri -> ${response.statusCode}');
-    await _saveTokenFrom(response);
     final data = _decode(response);
+    await _saveTokenFrom(response, body: data);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       if (response.statusCode == 401 && authenticated && sentToken == _token) {
         onUnauthorized?.call();
@@ -177,7 +183,10 @@ class ApiClient {
       request.body = jsonEncode(body);
     }
     final sentToken = authenticated ? _token : null;
-    if (sentToken != null) request.headers['Cookie'] = 'token=$sentToken';
+    if (sentToken != null) {
+      request.headers['Cookie'] = 'token=$sentToken';
+      request.headers['Authorization'] = 'Bearer $sentToken';
+    }
 
     final http.Response response;
     try {
@@ -199,8 +208,8 @@ class ApiClient {
 
     debugPrint('[API] $method $uri -> ${response.statusCode}');
 
-    await _saveTokenFrom(response);
     final data = _decode(response);
+    await _saveTokenFrom(response, body: data);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       // Ignore a late 401 that belongs to a session already replaced.
@@ -234,12 +243,16 @@ class ApiClient {
     }
   }
 
-  Future<void> _saveTokenFrom(http.Response response) async {
+  Future<void> _saveTokenFrom(http.Response response, {Json? body}) async {
     if (kIsWeb) return;
     final header = response.headers['set-cookie'];
-    final token = header == null
+    final cookieToken = header == null
         ? null
         : _tokenCookie.firstMatch(header)?.group(1);
+    final bodyToken = body?['token'] is String ? (body!['token'] as String).trim() : null;
+    final token = (cookieToken != null && cookieToken.isNotEmpty)
+        ? cookieToken
+        : bodyToken;
     // An empty value is the backend clearing the cookie on logout, which
     // AuthController handles through clearSession.
     if (token == null || token.isEmpty) return;

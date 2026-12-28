@@ -261,11 +261,15 @@ class SectionCard extends StatelessWidget {
   const SectionCard({
     super.key,
     this.title,
+    this.leading,
+    this.trailing,
     this.borderColor = Brand.slate200,
     required this.children,
   });
 
   final String? title;
+  final Widget? leading;
+  final Widget? trailing;
   final Color borderColor;
   final List<Widget> children;
 
@@ -286,12 +290,23 @@ class SectionCard extends StatelessWidget {
           if (title != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                title!,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: Brand.emeraldDark,
-                  fontWeight: FontWeight.bold,
-                ),
+              child: Row(
+                children: [
+                  if (leading != null) ...[
+                    leading!,
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    child: Text(
+                      title!,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: Brand.emeraldDark,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  ?trailing,
+                ],
               ),
             ),
           ...children,
@@ -311,6 +326,7 @@ class PersonAvatar extends StatelessWidget {
     this.overrideBytes,
     this.borderColor,
     this.borderWidth = 1.6,
+    this.isSelfOverride,
   });
 
   final Person person;
@@ -318,10 +334,12 @@ class PersonAvatar extends StatelessWidget {
   final Uint8List? overrideBytes;
   final Color? borderColor;
   final double borderWidth;
+  final bool? isSelfOverride;
 
   @override
   Widget build(BuildContext context) {
-    final colors = person.isSelf
+    final effectiveSelf = isSelfOverride ?? person.isSelf;
+    final colors = effectiveSelf
         ? const [Color(0xFF12B886), Brand.emeraldDark]
         : switch (person.gender) {
             Gender.female => const [Color(0xFFD98A6C), Color(0xFFA94F5C)],
@@ -351,8 +369,10 @@ class PersonAvatar extends StatelessWidget {
     );
     final innerSize = math.max(1.0, radius * 2 - 4 - borderWidth * 2);
     final effectiveBorder =
-        borderColor ?? (person.isSelf ? Brand.emerald : Brand.gold);
+        borderColor ?? (effectiveSelf ? Brand.emerald : Brand.gold);
 
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final decodePx = math.max(1, (innerSize * dpr).ceil());
     Widget content;
     if (overrideBytes != null && overrideBytes!.isNotEmpty) {
       content = ClipOval(
@@ -360,6 +380,7 @@ class PersonAvatar extends StatelessWidget {
           overrideBytes!,
           width: innerSize,
           height: innerSize,
+          cacheWidth: decodePx,
           fit: BoxFit.cover,
           gaplessPlayback: true,
           errorBuilder: (_, _, _) => fallback,
@@ -470,11 +491,16 @@ class _RemotePersonPhotoState extends State<_RemotePersonPhoto> {
     if (bytes == null || bytes.isEmpty) {
       return widget.fallback;
     }
+    final decodePx = math.max(
+      1,
+      (widget.size * MediaQuery.devicePixelRatioOf(context)).ceil(),
+    );
     return ClipOval(
       child: Image.memory(
         bytes,
         width: widget.size,
         height: widget.size,
+        cacheWidth: decodePx,
         fit: BoxFit.cover,
         gaplessPlayback: true,
         errorBuilder: (_, _, _) => widget.fallback,

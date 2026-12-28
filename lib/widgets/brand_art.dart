@@ -95,10 +95,15 @@ class AssetIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final decodeWidth = math.max(
+      1,
+      (width * MediaQuery.devicePixelRatioOf(context)).ceil(),
+    );
     final image = Image.asset(
       '$_images/$name.png',
       width: width,
       height: height,
+      cacheWidth: decodeWidth,
       fit: BoxFit.contain,
       filterQuality: FilterQuality.medium,
       semanticLabel: label,
