@@ -13,7 +13,7 @@ import '../state/locale_controller.dart';
 import 'account_policy_links.dart';
 import 'brand_art.dart';
 
-/// Deep teal curved mobile header with the AccGenea logo, title, member
+/// Deep teal curved mobile header with the VanshVaat logo, title, member
 /// count pill, search toggle/expandable bar, notification bell, and profile menu.
 class MobileTreeHeader extends StatelessWidget {
   const MobileTreeHeader({
@@ -168,7 +168,7 @@ class MobileTreeHeader extends StatelessWidget {
           children: [
             Row(
               children: [
-                const AppLogo(size: 40),
+                const AppLogo(size: 42, framed: true),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
@@ -481,7 +481,7 @@ class _ProfileMenuDialog extends StatelessWidget {
                               icon: Icons.info_outline_rounded,
                               title: MaterialLocalizations.of(
                                 context,
-                              ).aboutListTileTitle(AppBrand.name),
+                              ).aboutListTileTitle(l10n.appName),
                               isRtl: isRtl,
                               onTap: onOpenAbout,
                             ),
@@ -555,7 +555,7 @@ class _ProfileMenuHeader extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 26),
                 child: Row(
                   children: [
-                    const AppLogo(size: 60),
+                    const AppLogo(size: 62, framed: true),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -563,10 +563,11 @@ class _ProfileMenuHeader extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const Text(
-                            AppBrand.name,
+                            AppBrand.displayName,
                             style: TextStyle(
                               fontFamily: Brand.headingFont,
-                              fontSize: 19,
+                              fontFamilyFallback: Brand.fontFallbacks,
+                              fontSize: 18,
                               fontWeight: FontWeight.w700,
                               color: Brand.goldBright,
                               height: 1.2,

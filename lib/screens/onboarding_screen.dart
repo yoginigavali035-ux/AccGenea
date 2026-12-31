@@ -246,7 +246,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: const Center(child: AppLogo(size: 40)),
+          leading: const Center(child: AppLogo(size: 40, framed: true)),
           title: Text(
             pending ? l10n.waitingForApproval : l10n.vanshavaliSetup,
           ),

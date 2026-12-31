@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appName": "AccGenea",
+  "appName": "VanshVaat",
   "productIdentity": "Roots & Branches",
   "familyTree": "Family Tree",
   "vanshavali": "Vanshavali",
@@ -611,7 +611,7 @@
   "allGenerations": "All Generations",
   "privacyPolicy": "Privacy policy",
   "deleteAccount": "Delete account",
-  "deleteAccountBody": "Your AccGenea account will be deleted permanently and you will be signed out. If you are the only member of your family tree, the tree and all its records are deleted too. If the tree has other members, its records stay in the tree. This cannot be undone.",
+  "deleteAccountBody": "Your VanshVaat account will be deleted permanently and you will be signed out. If you are the only member of your family tree, the tree and all its records are deleted too. If the tree has other members, its records stay in the tree. This cannot be undone.",
   "accountDeleted": "Your account has been deleted.",
   "couldNotOpen": "Could not open {address}",
   "@couldNotOpen": {"placeholders": {"address": {"type": "String"}}},

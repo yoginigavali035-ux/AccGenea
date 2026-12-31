@@ -154,33 +154,35 @@ class _GenealogyAppState extends State<GenealogyApp> {
   }
 }
 
-/// Chooses the first screen from the session and membership state.
-class _Gate extends StatefulWidget {
+/// Chooses the first screen from the session and membership state without
+/// introducing extra artificial splash delays once initialization completes.
+class _Gate extends StatelessWidget {
   const _Gate();
-
-  @override
-  State<_Gate> createState() => _GateState();
-}
-
-class _GateState extends State<_Gate> {
-  /// The session is often checked within a few frames. The logo's short
-  /// entrance is still completed once, when the app starts.
-  bool _introDone = false;
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthController>();
-    if (!_introDone) {
-      return SplashScreen(onIntroDone: () => setState(() => _introDone = true));
-    }
-    return switch (auth.status) {
-      AuthStatus.loading => const SplashScreen(),
-      AuthStatus.unreachable => const ConnectionErrorScreen(),
-      AuthStatus.signedOut => const AuthScreen(),
-      AuthStatus.signedIn when auth.user!.isAdmin =>
-        const AdminDashboardScreen(),
-      AuthStatus.signedIn when auth.user!.hasTree => const HomeScreen(),
-      AuthStatus.signedIn => const OnboardingScreen(),
+    final Widget screen = switch (auth.status) {
+      AuthStatus.loading => const SplashScreen(key: ValueKey('splash')),
+      AuthStatus.unreachable => const ConnectionErrorScreen(
+        key: ValueKey('unreachable'),
+      ),
+      AuthStatus.signedOut => const AuthScreen(key: ValueKey('auth')),
+      AuthStatus.signedIn when auth.user!.isAdmin => const AdminDashboardScreen(
+        key: ValueKey('admin'),
+      ),
+      AuthStatus.signedIn when auth.user!.hasTree => const HomeScreen(
+        key: ValueKey('home'),
+      ),
+      AuthStatus.signedIn => const OnboardingScreen(
+        key: ValueKey('onboarding'),
+      ),
     };
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOut,
+      switchOutCurve: Curves.easeIn,
+      child: screen,
+    );
   }
 }

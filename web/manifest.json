@@ -1,11 +1,11 @@
 {
-    "name": "AccGenea",
-    "short_name": "AccGenea",
+    "name": "वंशवाट (VanshVaat)",
+    "short_name": "VanshVaat",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#FAF8F1",
     "theme_color": "#064E46",
-    "description": "Preserving Families. Connecting Generations.",
+    "description": "आपल्या कुटुंबाच्या पिढ्यानपिढ्यांचा प्रवास",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

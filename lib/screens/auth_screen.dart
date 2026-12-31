@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api_exception.dart';
+import '../core/app_brand.dart';
 import '../core/contact_input.dart';
 import '../core/theme.dart';
 import '../l10n/app_localizations.dart';
@@ -1280,17 +1281,28 @@ class _BrandingHeader extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      AppLogo(size: compact ? 80 : 150),
-                      SizedBox(height: compact ? 4 : 8),
+                      AppLogo(size: compact ? 84 : 150, framed: true),
+                      SizedBox(height: compact ? 6 : 10),
                       Text(
-                        AppLocalizations.of(context).productIdentity,
+                        AppBrand.displayName,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontFamily: Brand.headingFont,
                           fontFamilyFallback: Brand.fontFallbacks,
-                          fontSize: compact ? 17 : 24,
+                          fontSize: compact ? 18 : 24,
                           fontWeight: FontWeight.w700,
                           color: Brand.goldBright,
+                          height: 1.2,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        AppLocalizations.of(context).productIdentity,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: compact ? 12 : 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: ivory.withValues(alpha: 0.9),
                           height: 1.2,
                         ),
                       ),

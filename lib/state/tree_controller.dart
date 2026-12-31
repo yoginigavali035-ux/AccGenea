@@ -172,12 +172,16 @@ class TreeController extends ChangeNotifier {
     PhotoCache? cache,
   }) async {
     final session = _session;
+    final previousUrl = person(id)?.photoUrl;
     final updated = await _people.uploadPhoto(
       id,
       bytes,
       filename: filename,
       contentType: contentType,
     );
+    if (previousUrl != null && previousUrl != updated.photoUrl) {
+      cache?.evictUrl(previousUrl);
+    }
     if (updated.photoUrl.isNotEmpty) {
       cache?.put(updated.photoUrl, bytes);
     }
@@ -187,7 +191,9 @@ class TreeController extends ChangeNotifier {
 
   Future<Person> deletePhoto(String id, {PhotoCache? cache}) async {
     final session = _session;
+    final previousUrl = person(id)?.photoUrl;
     final updated = await _people.deletePhoto(id);
+    cache?.evictUrl(previousUrl);
     cache?.evictPerson(id);
     if (session == _session) await load();
     return updated;

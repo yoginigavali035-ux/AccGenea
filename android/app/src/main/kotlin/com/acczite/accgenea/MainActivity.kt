@@ -10,24 +10,24 @@ class MainActivity : FlutterActivity() {
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Flutter starts with a grey status bar; keep it as on the launch screen
-        // until the app sets its own style.
         window.statusBarColor = Color.TRANSPARENT
-        window.decorView.systemUiVisibility =
-            window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        window.navigationBarColor = Color.parseColor("#FDF8F0")
+        var vis = window.decorView.systemUiVisibility or
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            vis = vis or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+        window.decorView.systemUiVisibility = vis
     }
 
     /**
-     * On Android 12+ this activity starts translucent (see values-v31/styles.xml), so
-     * LaunchActivity stays visible behind it however long Flutter takes to start; otherwise
-     * Android shows black after 5 seconds. Once Flutter is on screen it becomes opaque,
-     * which also lets LaunchActivity finish.
+     * On Android 12+, LaunchTheme starts translucent so LaunchActivity remains
+     * seamlessly visible until Flutter paints its matching warm-ivory frame.
      */
     override fun onFlutterUiDisplayed() {
         super.onFlutterUiDisplayed()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            // The window itself is drawn just after this call; wait until it covers the screen.
-            window.decorView.postDelayed({ if (!isDestroyed) setTranslucent(false) }, 300)
+            window.decorView.postDelayed({ if (!isDestroyed) setTranslucent(false) }, 120)
         }
     }
 }

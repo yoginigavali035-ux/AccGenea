@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
 import 'api_config.dart';
 import 'api_exception.dart';
@@ -62,13 +63,21 @@ class ApiClient {
 
   Future<Json> delete(String path) => _send('DELETE', path);
 
-  /// Fetches raw binary bytes (such as a member's authenticated photo).
+  /// Fetches raw binary bytes (such as a member's profile photo).
   Future<Uint8List> getBytes(String path, {bool authenticated = true}) async {
-    final uri = Uri.parse(
-      path.startsWith('http') ? path : '$baseUrl$path',
-    );
+    if (path.startsWith('data:')) {
+      return UriData.fromUri(Uri.parse(path)).contentAsBytes();
+    }
+    final resolved = path.startsWith('http://') || path.startsWith('https://')
+        ? path
+        : (path.startsWith('/') ? '$baseUrl$path' : '$baseUrl/$path');
+    final uri = Uri.parse(resolved);
+    final baseUri = Uri.parse(baseUrl);
+    final sameOrigin =
+        uri.host.isEmpty ||
+        uri.host.toLowerCase() == baseUri.host.toLowerCase();
     final request = http.Request('GET', uri);
-    final sentToken = authenticated ? _token : null;
+    final sentToken = (authenticated && sameOrigin) ? _token : null;
     if (sentToken != null) {
       request.headers['Cookie'] = 'token=$sentToken';
       request.headers['Authorization'] = 'Bearer $sentToken';
@@ -121,11 +130,19 @@ class ApiClient {
       request.headers['Authorization'] = 'Bearer $sentToken';
     }
 
+    MediaType? mediaType;
+    try {
+      mediaType = MediaType.parse(contentType);
+    } on FormatException {
+      mediaType = MediaType('image', 'jpeg');
+    }
+
     request.files.add(
       http.MultipartFile.fromBytes(
         fieldName,
         bytes,
         filename: filename,
+        contentType: mediaType,
       ),
     );
 

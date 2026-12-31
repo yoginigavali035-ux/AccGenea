@@ -10,7 +10,7 @@ class AppLocalizationsHi extends AppLocalizations {
   AppLocalizationsHi([String locale = 'hi']) : super(locale);
 
   @override
-  String get appName => 'AccGenea';
+  String get appName => 'वंशवाट';
 
   @override
   String get productIdentity => 'रूट्स एंड ब्रांचेस';
@@ -1176,7 +1176,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get deleteAccountBody =>
-      'आपका AccGenea खाता हमेशा के लिए हटा दिया जाएगा और आप साइन आउट हो जाएँगे। अगर आप अपने वंश वृक्ष के अकेले सदस्य हैं, तो वृक्ष और उसके सभी रिकॉर्ड भी हटा दिए जाएँगे। अगर वृक्ष में दूसरे सदस्य हैं, तो उसके रिकॉर्ड वृक्ष में बने रहेंगे। इसे वापस नहीं लाया जा सकता।';
+      'आपका वंशवाट खाता हमेशा के लिए हटा दिया जाएगा और आप साइन आउट हो जाएँगे। अगर आप अपने वंश वृक्ष के अकेले सदस्य हैं, तो वृक्ष और उसके सभी रिकॉर्ड भी हटा दिए जाएँगे। अगर वृक्ष में दूसरे सदस्य हैं, तो उसके रिकॉर्ड वृक्ष में बने रहेंगे। इसे वापस नहीं लाया जा सकता।';
 
   @override
   String get accountDeleted => 'आपका खाता हटा दिया गया है।';

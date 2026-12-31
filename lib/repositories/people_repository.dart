@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../core/api_client.dart';
+import '../core/api_exception.dart';
 import '../core/json.dart';
 import '../models/enums.dart';
 import '../models/family_tree.dart';
@@ -106,18 +107,54 @@ class PeopleRepository {
     String filename = 'photo.jpg',
     String contentType = 'image/jpeg',
   }) async {
-    final json = await _api.postMultipart(
-      '/api/people/$id/photo',
-      fieldName: 'photo',
-      bytes: bytes,
-      filename: filename,
-      contentType: contentType,
-    );
-    return Person.fromJson(json['person'] as Json);
+    try {
+      // Live backend exposes POST /api/people/photo -> { photoUrl }, then
+      // attaches that photoUrl via PATCH /api/people/:id (matching web).
+      final uploadJson = await _api.postMultipart(
+        '/api/people/photo',
+        fieldName: 'photo',
+        bytes: bytes,
+        filename: filename,
+        contentType: contentType,
+      );
+      if (uploadJson['person'] is Json) {
+        return Person.fromJson(uploadJson['person'] as Json);
+      }
+      final uploadedUrl = (uploadJson['photoUrl'] as String? ?? '').trim();
+      if (uploadedUrl.isEmpty) {
+        throw const ApiException(
+          'Photo upload succeeded, but the server did not return a photo URL.',
+        );
+      }
+      final updatedJson = await _api.patch(
+        '/api/people/$id',
+        body: {'photoUrl': uploadedUrl},
+      );
+      return Person.fromJson(updatedJson['person'] as Json);
+    } on ApiException catch (e) {
+      // Fallback for older local backend builds using POST /api/people/:id/photo.
+      if (e.statusCode != 404) rethrow;
+      final json = await _api.postMultipart(
+        '/api/people/$id/photo',
+        fieldName: 'photo',
+        bytes: bytes,
+        filename: filename,
+        contentType: contentType,
+      );
+      return Person.fromJson(json['person'] as Json);
+    }
   }
 
   Future<Person> deletePhoto(String id) async {
-    final json = await _api.delete('/api/people/$id/photo');
-    return Person.fromJson(json['person'] as Json);
+    final json = await _api.patch(
+      '/api/people/$id',
+      body: const {'photoUrl': ''},
+    );
+    final updated = Person.fromJson(json['person'] as Json);
+    if (updated.photoUrl.isNotEmpty) {
+      final deletedJson = await _api.delete('/api/people/$id/photo');
+      return Person.fromJson(deletedJson['person'] as Json);
+    }
+    return updated;
   }
 }

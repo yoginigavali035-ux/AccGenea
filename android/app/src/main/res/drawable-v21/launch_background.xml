@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Plain white behind the launch screen; LaunchView draws the logo. -->
+<!-- Warm ivory launch background matching VanshVaat Flutter SplashScreen. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@color/splash_white" />
+    <item android:drawable="@color/splash_ivory" />
+    <item>
+        <bitmap
+            android:gravity="center"
+            android:src="@drawable/splash_logo" />
+    </item>
 </layer-list>

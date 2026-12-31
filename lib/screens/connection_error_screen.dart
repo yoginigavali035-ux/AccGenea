@@ -53,7 +53,7 @@ class _ConnectionErrorScreenState extends State<ConnectionErrorScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const AppLogo(size: 120),
+              const AppLogo(size: 160),
               const SizedBox(height: 24),
               const Icon(Icons.cloud_off, size: 40),
               const SizedBox(height: 16),

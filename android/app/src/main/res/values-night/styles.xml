@@ -1,28 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The launch screen is white in dark mode too: the app has only a light theme. -->
-    <!-- Shown while the process starts, until Flutter draws its first frame. -->
+    <!-- Warm ivory launch even in system dark mode so no black splash flashes. -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:forceDarkAllowed">false</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
-        <item name="android:statusBarColor">@color/splash_white</item>
-        <item name="android:navigationBarColor">@color/splash_white</item>
+        <item name="android:statusBarColor">@color/splash_ivory</item>
+        <item name="android:navigationBarColor">@color/splash_ivory</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>
-    <!-- LaunchActivity. Translucent, so that Android draws no splash screen of its own. -->
-    <style name="LaunchScreenTheme" parent="LaunchTheme">
-        <item name="android:windowIsTranslucent">true</item>
-    </style>
-    <!-- The window behind the Flutter UI. White, so nothing dark flashes
-         between the launch screen and the first Flutter frame. -->
+    <style name="LaunchScreenTheme" parent="LaunchTheme" />
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">@color/splash_white</item>
+        <item name="android:windowBackground">@color/splash_ivory</item>
         <item name="android:forceDarkAllowed">false</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
-        <item name="android:statusBarColor">@color/splash_white</item>
-        <item name="android:navigationBarColor">@color/splash_white</item>
+        <item name="android:statusBarColor">@color/splash_ivory</item>
+        <item name="android:navigationBarColor">@color/splash_ivory</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>

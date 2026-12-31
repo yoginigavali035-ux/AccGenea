@@ -7,52 +7,66 @@ import '../core/theme.dart';
 
 const _images = 'assets/images';
 
-/// The AccGenea logo, exactly as in its file. Only the cream square around the
-/// round badge is left out, so that it sits cleanly on any background.
+/// The VanshVaat logo rendered intact with [BoxFit.contain] so neither the
+/// tree artwork nor the "वंशवाट" wordmark is cropped or stretched. Set
+/// [framed] on dark teal surfaces so the logo sits inside a warm-ivory badge
+/// with a subtle champagne-gold border.
 class AppLogo extends StatelessWidget {
-  const AppLogo({super.key, this.size = 44});
+  const AppLogo({super.key, this.size = 44, this.framed = false});
 
-  /// Diameter of the badge.
+  /// Width and height of the logo container.
   final double size;
 
-  /// The image a badge of [size] draws, so that it can be loaded beforehand.
+  /// Adds a warm-ivory rounded badge with a champagne-gold border for dark
+  /// headers.
+  final bool framed;
+
   static ImageProvider imageFor(BuildContext context, double size) {
-    final full = AppBrand.logoFileSize * size / AppBrand.logoDiameter;
-    final pixels = (full * MediaQuery.devicePixelRatioOf(context)).ceil();
+    final pixels = (size * MediaQuery.devicePixelRatioOf(context)).ceil();
     return ResizeImage(
       const AssetImage(AppBrand.logoAsset),
-      width: math.min(pixels, AppBrand.logoFileSize.toInt()),
+      width: math.max(1, math.min(pixels, AppBrand.logoFileSize.toInt())),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final scale = size / AppBrand.logoDiameter;
-    final full = AppBrand.logoFileSize * scale;
-    return SizedBox.square(
-      dimension: size,
-      child: ClipOval(
-        child: Stack(
-          children: [
-            Positioned(
-              left: -AppBrand.logoLeft * scale,
-              top: -AppBrand.logoTop * scale,
-              width: full,
-              height: full,
-              child: Image(
-                image: imageFor(context, size),
-                filterQuality: FilterQuality.medium,
-                semanticLabel: AppBrand.name,
-              ),
-            ),
-          ],
+    final image = Image(
+      image: imageFor(context, size),
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+      semanticLabel: AppBrand.displayName,
+    );
+    if (!framed) {
+      return SizedBox.square(dimension: size, child: image);
+    }
+    final pad = (size * 0.06).clamp(2.0, 8.0);
+    final radius = (size * 0.24).clamp(10.0, 26.0);
+    return Container(
+      width: size,
+      height: size,
+      padding: EdgeInsets.all(pad),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFDF8F0),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: Brand.gold,
+          width: size >= 100 ? 2.0 : 1.3,
         ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x22000000),
+            blurRadius: 6,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
+      child: image,
     );
   }
 }
 
-/// "Preserving Families. Connecting Generations."
+/// "आपल्या कुटुंबाच्या पिढ्यानपिढ्यांचा प्रवास"
 class BrandTagline extends StatelessWidget {
   const BrandTagline({super.key, this.color = Brand.tealDeep, this.size = 14});
 
@@ -65,6 +79,8 @@ class BrandTagline extends StatelessWidget {
     textAlign: TextAlign.center,
     textDirection: TextDirection.ltr,
     style: TextStyle(
+      fontFamily: Brand.textFont,
+      fontFamilyFallback: Brand.fontFallbacks,
       fontSize: size,
       fontWeight: FontWeight.w600,
       letterSpacing: 0.2,

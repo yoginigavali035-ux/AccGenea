@@ -47,7 +47,7 @@ class PdfDocumentContext {
       names?.transliterateText(raw, languageCode) ??
       transliteratePersonName(raw, languageCode);
 
-  String get brandTitle => AppBrand.name;
+  String get brandTitle => l10n?.appName ?? AppBrand.name;
 
   String get familyTitle {
     final rawTitle = blankToNull(tree.tree?.details?.name);

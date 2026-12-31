@@ -57,6 +57,16 @@ class PhotoCache extends ChangeNotifier {
     return future;
   }
 
+  /// Removes a single cached [photoUrl] from memory and disk.
+  void evictUrl(String? photoUrl) {
+    if (photoUrl == null || photoUrl.isEmpty) return;
+    final removed = _memory.remove(photoUrl) != null;
+    _evictSingleDisk(photoUrl);
+    if (removed) {
+      notifyListeners();
+    }
+  }
+
   /// Clears cached entries associated with [personId].
   void evictPerson(String personId) {
     final prefix = '/api/people/$personId/photo';
@@ -82,6 +92,17 @@ class PhotoCache extends ChangeNotifier {
   }
 
   Future<Uint8List?> _load(String photoUrl, int gen) async {
+    if (photoUrl.startsWith('data:')) {
+      try {
+        final bytes = UriData.fromUri(Uri.parse(photoUrl)).contentAsBytes();
+        if (gen != _generation || bytes.isEmpty) return null;
+        _storeMemory(photoUrl, bytes);
+        notifyListeners();
+        return bytes;
+      } on Exception {
+        return null;
+      }
+    }
     final diskBytes = await _readDisk(photoUrl);
     if (gen != _generation) return null;
     if (diskBytes != null && diskBytes.isNotEmpty) {
@@ -154,6 +175,21 @@ class PhotoCache extends ChangeNotifier {
       await file.writeAsBytes(bytes, flush: false);
     } on Exception {
       // Cache persistence is best-effort.
+    }
+  }
+
+  Future<void> _evictSingleDisk(String photoUrl) async {
+    final dir = await _ensureDiskDir();
+    if (dir == null) return;
+    try {
+      final file = File(
+        '${dir.path}${Platform.pathSeparator}${_diskFileName(photoUrl)}',
+      );
+      if (await file.exists()) {
+        await file.delete();
+      }
+    } on Exception {
+      // Cache eviction is best-effort.
     }
   }
 

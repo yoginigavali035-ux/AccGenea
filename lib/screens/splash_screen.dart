@@ -3,14 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../core/app_brand.dart';
-import '../core/theme.dart';
 import '../widgets/brand_art.dart';
 
-/// Shown while the saved session is checked. Android's launch screen
-/// (LaunchView.kt) draws the same picture while Flutter starts, so the two look
-/// like one screen: keep their sizes the same. [onIntroDone] is called when it
-/// has been shown long enough.
+/// Shown while the saved session is restored, matching Android's warm-ivory
+/// launch theme so startup feels like a single continuous screen.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key, this.onIntroDone});
 
@@ -20,35 +16,19 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen>
-    with SingleTickerProviderStateMixin {
+class _SplashScreenState extends State<SplashScreen> {
+  static const _splashIvory = Color(0xFFFDF8F0);
+
   bool _logoRequested = false;
   bool _firstFrameDeferred = false;
-
-  late final _controller =
-      AnimationController(
-        vsync: this,
-        duration: const Duration(milliseconds: 900),
-      )..addStatusListener((status) {
-        if (status == AnimationStatus.completed) {
-          _allowFirstFrame();
-          widget.onIntroDone?.call();
-        }
-      });
-
-  @override
-  void initState() {
-    super.initState();
-    _controller.forward();
-  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_logoRequested) return;
     _logoRequested = true;
-    // Android's launch screen stays until the logo can be drawn; otherwise the
-    // logo would disappear for a moment while its image is decoded.
+    // Hold the native launch frame until the VanshVaat logo image is decoded so
+    // there is never a blank flash between native launch and Flutter UI.
     _firstFrameDeferred = true;
     WidgetsBinding.instance.deferFirstFrame();
     _showWhenLogoIsReady();
@@ -59,9 +39,9 @@ class _SplashScreenState extends State<SplashScreen>
       AppLogo.imageFor(context, _logoSize(MediaQuery.sizeOf(context))),
       context,
     );
-    if (!mounted || !_firstFrameDeferred) return;
-    _controller.forward(from: 0);
+    if (!mounted) return;
     _allowFirstFrame();
+    widget.onIntroDone?.call();
   }
 
   void _allowFirstFrame() {
@@ -70,14 +50,12 @@ class _SplashScreenState extends State<SplashScreen>
     WidgetsBinding.instance.allowFirstFrame();
   }
 
-  /// Leaves room for the tagline on short, landscape screens.
   static double _logoSize(Size screen) =>
-      math.min(screen.width * 0.68, screen.height * 0.5).clamp(120.0, 320.0);
+      math.min(screen.width * 0.62, screen.height * 0.44).clamp(150.0, 280.0);
 
   @override
   void dispose() {
     _allowFirstFrame();
-    _controller.dispose();
     super.dispose();
   }
 
@@ -87,39 +65,16 @@ class _SplashScreenState extends State<SplashScreen>
     return AnnotatedRegion(
       value: SystemUiOverlayStyle.dark.copyWith(
         statusBarColor: Colors.transparent,
-        systemNavigationBarColor: Colors.white,
+        systemNavigationBarColor: _splashIvory,
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
-        backgroundColor: Colors.white,
-        body: Stack(
-          children: [
-            Center(child: AppLogo(size: logoSize)),
-            SafeArea(
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 28),
-                  child: const Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      BrandTagline(size: 13.5),
-                      SizedBox(height: 16),
-                      SizedBox(
-                        width: 72,
-                        child: LinearProgressIndicator(
-                          minHeight: 2.5,
-                          color: Brand.gold,
-                          backgroundColor: Brand.ivoryWarm,
-                          semanticsLabel: AppBrand.name,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
+        backgroundColor: _splashIvory,
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: AppLogo(size: logoSize),
+          ),
         ),
       ),
     );

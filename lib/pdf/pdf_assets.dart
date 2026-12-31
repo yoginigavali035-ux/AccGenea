@@ -85,8 +85,7 @@ void paintPdfImage(
   canvas.drawImageRect(image, src, dst, paint);
 }
 
-/// Paints the round logo into the square [dst], without the cream corners of
-/// its file. In grayscale its gold and white stay light on the dark badge.
+/// Paints the full VanshVaat logo intact into a softly rounded [dst] rect.
 void paintPdfLogo(
   ui.Canvas canvas,
   ui.Image? logo,
@@ -94,20 +93,22 @@ void paintPdfLogo(
   bool desaturate = false,
 }) {
   if (logo == null) return;
-  final paint = ui.Paint()..filterQuality = FilterQuality.medium;
+  final paint = ui.Paint()..filterQuality = ui.FilterQuality.medium;
   if (desaturate) paint.colorFilter = _grayscale;
+  final bgPaint = ui.Paint()
+    ..color = desaturate ? const Color(0xFFFFFFFF) : const Color(0xFFFDF8F0);
+  final rrect = ui.RRect.fromRectAndRadius(
+    dst,
+    ui.Radius.circular(dst.width * 0.2),
+  );
   canvas
     ..save()
-    ..clipPath(ui.Path()..addOval(dst))
+    ..clipRRect(rrect)
+    ..drawRect(dst, bgPaint)
     ..drawImageRect(
       logo,
-      const Rect.fromLTWH(
-        AppBrand.logoLeft,
-        AppBrand.logoTop,
-        AppBrand.logoDiameter,
-        AppBrand.logoDiameter,
-      ),
-      dst,
+      Rect.fromLTWH(0, 0, logo.width.toDouble(), logo.height.toDouble()),
+      dst.deflate(dst.width * 0.04),
       paint,
     )
     ..restore();

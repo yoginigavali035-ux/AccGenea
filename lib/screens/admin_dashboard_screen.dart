@@ -668,7 +668,7 @@ class _AdminHeader extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const AppLogo(size: 38),
+          const AppLogo(size: 40, framed: true),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

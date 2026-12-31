@@ -2,16 +2,18 @@ package com.acczite.accgenea
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.ViewTreeObserver
 
 /**
- * The white launch screen with the logo, shown until Flutter draws its first frame.
- *
- * Android's own splash screen is drawn by the system, and some phones (vivo) turn
- * it black in dark mode whatever colour the theme asks for. This activity's theme
- * is translucent, for which Android draws no splash screen, so this is the only one.
+ * Draws the warm-ivory launch screen with the centered VanshVaat logo before
+ * MainActivity starts Flutter. On Android 12+, LaunchScreenTheme sets
+ * windowIsTranslucent=true so OEM dark-mode system splash screens cannot force
+ * a black background or giant circular crop over our splash.
  */
 class LaunchActivity : Activity() {
     private var opened = false
@@ -19,14 +21,21 @@ class LaunchActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val ivory = Color.parseColor("#FDF8F0")
+        window.setBackgroundDrawable(ColorDrawable(ivory))
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = ivory
         val view = LaunchView(this)
         setContentView(view)
-        // Behind the system bars, like Flutter, so that the logo is in the same place.
-        window.decorView.systemUiVisibility = window.decorView.systemUiVisibility or
+        var vis = window.decorView.systemUiVisibility or
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-        // Start Flutter only once this screen is drawn: its start-up blocks the main thread.
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            vis = vis or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+        window.decorView.systemUiVisibility = vis
         view.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 view.viewTreeObserver.removeOnPreDrawListener(this)
@@ -39,12 +48,10 @@ class LaunchActivity : Activity() {
     private fun openApp() {
         if (opened || isFinishing) return
         opened = true
-        // Copies the extras too: `flutter run` passes its options in them.
         startActivity(Intent(intent).setClass(this, MainActivity::class.java).setFlags(0))
         overridePendingTransition(0, 0)
     }
 
-    /** MainActivity has drawn and covers this screen. */
     override fun onStop() {
         super.onStop()
         if (opened) finish()
