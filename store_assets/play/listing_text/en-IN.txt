@@ -1,11 +1,11 @@
 === App name ===
-AccGenea
+VanshVaat
 
 === Short description ===
 Build your family tree and Vanshavali, add relatives and print it as a PDF.
 
 === Full description ===
-AccGenea helps your family keep its history in one place. Build your family tree, record each generation and print your Vanshavali.
+VanshVaat helps your family keep its history in one place. Build your family tree, record each generation and print your Vanshavali.
 
 • Family tree: see every generation and how people are connected, in five layouts
 • Member profiles: dates, places, kul, gotra, contact details and notes

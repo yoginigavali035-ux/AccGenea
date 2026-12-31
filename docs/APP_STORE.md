@@ -1,4 +1,4 @@
-# Publishing AccGenea on the App Store
+# Publishing VanshVaat on the App Store
 
 Bundle ID: **`com.acczite.accgenea`** (permanent after the first upload). Team: `GGPUNJM765`.
 
@@ -9,7 +9,7 @@ Bundle ID: **`com.acczite.accgenea`** (permanent after the first upload). Team: 
 3. Upload `build/ios/ipa/*.ipa` with Xcode or Transporter. The app must already exist in
    App Store Connect.
 
-Icons and launch logo come from `assets/images/accgenea_logo.png`:
+Icons and launch logo come from `assets/images/vanshvaat_logo.png`:
 `python3 store_assets/apple/make_icons.py`.
 
 ## App record
@@ -17,7 +17,7 @@ Icons and launch logo come from `assets/images/accgenea_logo.png`:
 | Field | Value |
 |---|---|
 | Platform | iOS |
-| Name | AccGenea |
+| Name | VanshVaat |
 | Primary language | English (U.K.) |
 | SKU | accgenea-ios |
 | Category | Lifestyle |
@@ -45,13 +45,13 @@ Build your family tree, record every generation and print your Vanshavali as a P
 **Description**
 
 ```text
-AccGenea helps your family keep its history in one place. Build your family tree, record each generation and print your Vanshavali.
+VanshVaat helps your family keep its history in one place. Build your family tree, record each generation and print your Vanshavali.
 
-• Family tree: see every generation and how people are connected
+• Family tree: see every generation and how people are connected, in five layouts
 • Member profiles: dates, places, kul, gotra, contact details and notes
 • Add relatives: parents, spouse, brothers, sisters and children, with a check for people already added
 • Vanshavali: a generation-wise record of your family
-• PDF: save, share or print the Vanshavali in four layouts, in colour, greyscale or black and white
+• PDF: save, share or print the Vanshavali in five layouts, in colour, greyscale or black and white
 • Find people: search and filter by generation, gender and relationship
 • Join your family: find your family's tree and ask to join; the request must be approved first
 • 23 languages, including English, Hindi and Marathi (some menu text may appear in English)
@@ -83,7 +83,7 @@ First iPhone and iPad version. Please sign in or create an account, open the fam
 
 - A demo login on the live server, in a made-up family tree.
 - A public support page: `https://genealogy.acczite.com/support` does not exist yet.
-- The privacy policy page calls the app "Roots & Branches". It should also name AccGenea and
+- The privacy policy page calls the app "Roots & Branches". It should also name VanshVaat and
   mention photos and notes.
 - App Privacy answers: name, email, phone, address, photos, user ID and other data (dates of
   birth, gender, family relationships, notes). Linked to the user, for app functionality, no tracking.
