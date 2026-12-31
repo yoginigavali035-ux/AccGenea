@@ -1,4 +1,5 @@
 import '../core/api_client.dart';
+import '../core/api_exception.dart';
 import '../core/json.dart';
 import '../models/auth_user.dart';
 
@@ -81,10 +82,12 @@ class AuthRepository {
     );
     final message = (json['message'] as String? ?? '').trim();
     final hasCooldown = json.containsKey('cooldownSeconds');
+    final emailSent = json['emailSent'] == true;
+    final whatsappSent = json['whatsappSent'] == true;
     return (
       cooldownSeconds: (json['cooldownSeconds'] as num?)?.toInt() ?? 30,
       message: message,
-      dispatched: hasCooldown || message.isNotEmpty,
+      dispatched: hasCooldown || emailSent || whatsappSent || message.isNotEmpty,
     );
   }
 
@@ -135,7 +138,7 @@ class AuthRepository {
       },
       authenticated: false,
     );
-    return AuthUser.fromJson(json['user'] as Json);
+    return _parseAuthUser(json);
   }
 
   /// Verifies the 6-digit registration [otp] and creates the account using the
@@ -175,7 +178,7 @@ class AuthRepository {
       },
       authenticated: false,
     );
-    return AuthUser.fromJson(json['user'] as Json);
+    return _parseAuthUser(json);
   }
 
   Future<AuthUser> _authenticate(
@@ -188,12 +191,32 @@ class AuthRepository {
       body: {'email': email.trim().toLowerCase(), 'password': password},
       authenticated: false,
     );
-    return AuthUser.fromJson(json['user'] as Json);
+    return _parseAuthUser(json);
   }
 
   Future<AuthUser> me() async {
     final json = await _api.get('/api/auth/me');
-    return AuthUser.fromJson(json['user'] as Json);
+    return _parseAuthUser(json);
+  }
+
+  AuthUser _parseAuthUser(Json json) {
+    final rawUser = json['user'];
+    if (rawUser is! Json) {
+      throw const ApiException(
+        'Unexpected account response from server. Please try again.',
+      );
+    }
+    try {
+      return AuthUser.fromJson(rawUser);
+    } on FormatException {
+      throw const ApiException(
+        'Unexpected account response from server. Please try again.',
+      );
+    } on TypeError {
+      throw const ApiException(
+        'Unexpected account response from server. Please try again.',
+      );
+    }
   }
 
   /// Permanently deletes the signed-in account on the server.

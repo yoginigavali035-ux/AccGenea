@@ -367,6 +367,10 @@ class _MemberDetailsSheetState extends State<_MemberDetailsSheet> {
                               color: Colors.white.withValues(alpha: 0.16),
                               textColor: Colors.white,
                             ),
+                            LifeStatusBadge(
+                              isAlive: person.isAlive,
+                              compact: true,
+                            ),
                             if (person.isSelf) const YouBadge(),
                           ],
                         ),

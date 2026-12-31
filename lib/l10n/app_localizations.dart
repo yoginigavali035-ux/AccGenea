@@ -491,7 +491,7 @@ abstract class AppLocalizations {
   /// No description provided for @signInSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Sign in to explore your private family tree.'**
+  /// **'Sign in with your Email or WhatsApp number, password, and OTP.'**
   String get signInSubtitle;
 
   /// No description provided for @registerSubtitle.
@@ -2359,6 +2359,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Preview & Print'**
   String get previewAndPrintButton;
+
+  /// No description provided for @continueAndSendOtp.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue & Send OTP'**
+  String get continueAndSendOtp;
+
+  /// No description provided for @lifeStatusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Life Status'**
+  String get lifeStatusLabel;
+
+  /// No description provided for @aliveLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Alive'**
+  String get aliveLabel;
+
+  /// No description provided for @deceasedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Deceased'**
+  String get deceasedLabel;
+
+  /// No description provided for @aliveCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Alive ({count})'**
+  String aliveCount(int count);
+
+  /// No description provided for @deceasedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Deceased ({count})'**
+  String deceasedCount(int count);
+
+  /// No description provided for @ageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Age'**
+  String get ageLabel;
+
+  /// No description provided for @ageAtDeathLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Age at death'**
+  String get ageAtDeathLabel;
+
+  /// No description provided for @yearsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 Year} other{{count} Years}}'**
+  String yearsCount(int count);
+
+  /// No description provided for @lastKnownAddressLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Last Known Address'**
+  String get lastKnownAddressLabel;
+
+  /// No description provided for @bornYearLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Born: {year}'**
+  String bornYearLabel(int year);
+
+  /// No description provided for @deathDateBeforeBirthError.
+  ///
+  /// In en, this message translates to:
+  /// **'Death date cannot be earlier than birth date.'**
+  String get deathDateBeforeBirthError;
+
+  /// No description provided for @futureDeathDateError.
+  ///
+  /// In en, this message translates to:
+  /// **'Death date cannot be in the future.'**
+  String get futureDeathDateError;
+
+  /// No description provided for @deathDateRequiredError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a date of death or select Alive.'**
+  String get deathDateRequiredError;
+
+  /// No description provided for @viewAndTools.
+  ///
+  /// In en, this message translates to:
+  /// **'View & Tools'**
+  String get viewAndTools;
 }
 
 class _AppLocalizationsDelegate

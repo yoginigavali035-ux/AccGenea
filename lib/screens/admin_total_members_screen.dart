@@ -58,6 +58,7 @@ class _AdminTotalMembersScreenState extends State<AdminTotalMembersScreen> {
   String _query = '';
   String? _selectedHierarchyId;
   String _generationFilter = 'all';
+  String _lifeStatusFilter = 'all';
   int _visibleLimit = _pageSize;
 
   List<AdminHierarchy> _hierarchies = const [];
@@ -242,9 +243,14 @@ class _AdminTotalMembersScreenState extends State<AdminTotalMembersScreen> {
                     ? entry.person.generation == null
                     : entry.person.generation ==
                           int.tryParse(_generationFilter))) &&
+            (_lifeStatusFilter == 'all' ||
+                (_lifeStatusFilter == 'alive'
+                    ? entry.person.isAlive
+                    : entry.person.isDeceased)) &&
             (q.isEmpty ||
                 entry.person.displayName.toLowerCase().contains(q) ||
                 entry.person.birthplace.toLowerCase().contains(q) ||
+                entry.person.currentAddress.toLowerCase().contains(q) ||
                 entry.hierarchy.displayName.toLowerCase().contains(q) ||
                 (entry.person.relationToUser?.toLowerCase().contains(q) ??
                     false)))
@@ -258,6 +264,7 @@ class _AdminTotalMembersScreenState extends State<AdminTotalMembersScreen> {
       _query = '';
       _selectedHierarchyId = null;
       _generationFilter = 'all';
+      _lifeStatusFilter = 'all';
       _visibleLimit = _pageSize;
     });
   }
@@ -314,7 +321,10 @@ class _AdminTotalMembersScreenState extends State<AdminTotalMembersScreen> {
     final hasActiveFilters =
         _query.trim().isNotEmpty ||
         _selectedHierarchyId != null ||
-        _generationFilter != 'all';
+        _generationFilter != 'all' ||
+        _lifeStatusFilter != 'all';
+    final aliveMembersCount = _members.where((e) => e.person.isAlive).length;
+    final deceasedMembersCount = _members.length - aliveMembersCount;
 
     return Scaffold(
       backgroundColor: Brand.ivory,
@@ -481,6 +491,43 @@ class _AdminTotalMembersScreenState extends State<AdminTotalMembersScreen> {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 8),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final (key, label) in [
+                        ('all', l10n.allCount(_members.length)),
+                        ('alive', l10n.aliveCount(aliveMembersCount)),
+                        ('deceased', l10n.deceasedCount(deceasedMembersCount)),
+                      ]) ...[
+                        ChoiceChip(
+                          label: Text(label),
+                          selected: _lifeStatusFilter == key,
+                          selectedColor: Brand.emerald,
+                          backgroundColor: Colors.white,
+                          side: BorderSide(
+                            color: _lifeStatusFilter == key
+                                ? Brand.emerald
+                                : Brand.mintBorder,
+                          ),
+                          labelStyle: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: _lifeStatusFilter == key
+                                ? Colors.white
+                                : Brand.navy,
+                          ),
+                          onSelected: (_) => setState(() {
+                            _lifeStatusFilter = key;
+                            _visibleLimit = _pageSize;
+                          }),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                    ],
+                  ),
                 ),
                 if (hasActiveFilters)
                   Padding(
@@ -746,9 +793,62 @@ class _AdminMemberListCard extends StatelessWidget {
                           fg: Brand.tealDeep,
                           border: Brand.mintBorder,
                         ),
+                        LifeStatusBadge(
+                          isAlive: person.isAlive,
+                          compact: true,
+                          light: true,
+                        ),
                       ],
                     ),
-                    if (birthplace.isNotEmpty) ...[
+                    if (person.dateOfBirth != null ||
+                        person.deathDate != null) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.calendar_today_outlined,
+                            size: 13.5,
+                            color: Brand.goldText,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            person.isDeceased
+                                ? '${person.dateOfBirth?.year ?? '?'} – ${person.deathDate?.year ?? '?'}'
+                                : l10n.bornYearLabel(person.dateOfBirth!.year),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Brand.navy,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (person.isAlive &&
+                        person.currentAddress.trim().isNotEmpty) ...[
+                      const SizedBox(height: 5),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(
+                            Icons.home_outlined,
+                            size: 14,
+                            color: Brand.slate500,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              person.currentAddress.trim(),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Brand.slate600,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ] else if (birthplace.isNotEmpty) ...[
                       const SizedBox(height: 7),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,

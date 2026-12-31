@@ -17,6 +17,7 @@ class PeopleFilter {
     this.generations = const {},
     this.genders = const {},
     this.relations = const {},
+    this.lifeStatuses = const {},
   });
 
   /// Contains null for members that are not linked to the tree.
@@ -26,7 +27,13 @@ class PeopleFilter {
   /// As returned by [relationLabel].
   final Set<String> relations;
 
-  int get count => generations.length + genders.length + relations.length;
+  final Set<LifeStatus> lifeStatuses;
+
+  int get count =>
+      generations.length +
+      genders.length +
+      relations.length +
+      lifeStatuses.length;
 
   /// Without values that nobody in [people] has any more.
   PeopleFilter within(List<Person> people, [AppLocalizations? l10n]) =>
@@ -38,12 +45,16 @@ class PeopleFilter {
         relations: relations.intersection({
           for (final p in people) relationLabel(p, l10n),
         }),
+        lifeStatuses: lifeStatuses.intersection({
+          for (final p in people) p.lifeStatus,
+        }),
       );
 
   bool matches(Person p, [AppLocalizations? l10n]) =>
       (generations.isEmpty || generations.contains(p.generation)) &&
       (genders.isEmpty || genders.contains(p.gender)) &&
-      (relations.isEmpty || relations.contains(relationLabel(p, l10n)));
+      (relations.isEmpty || relations.contains(relationLabel(p, l10n))) &&
+      (lifeStatuses.isEmpty || lifeStatuses.contains(p.lifeStatus));
 }
 
 /// Searches family members across original English names, localized and
@@ -349,7 +360,51 @@ class MemberListCard extends StatelessWidget {
                           color: Brand.muted,
                         ),
                       ),
-                      BirthFacts(person),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          LifeStatusBadge(
+                            isAlive: person.isAlive,
+                            compact: true,
+                            light: true,
+                          ),
+                          if (person.dateOfBirth != null ||
+                              person.deathDate != null)
+                            Text(
+                              person.isDeceased
+                                  ? '${person.dateOfBirth?.year ?? '?'} – ${person.deathDate?.year ?? '?'}'
+                                  : l10n.bornYearLabel(person.dateOfBirth!.year),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Brand.navy,
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (person.isAlive &&
+                          person.currentAddress.trim().isNotEmpty)
+                        Text(
+                          person.currentAddress.trim(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Brand.slate600,
+                          ),
+                        )
+                      else if (person.birthplace.trim().isNotEmpty)
+                        Text(
+                          '${l10n.birthplace}: ${capitalizeWords(person.birthplace.trim())}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Brand.slate600,
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -387,17 +442,20 @@ class _FilterSheetState extends State<_FilterSheet> {
   late final _generations = {...widget.initial.generations};
   late final _genders = {...widget.initial.genders};
   late final _relations = {...widget.initial.relations};
+  late final _lifeStatuses = {...widget.initial.lifeStatuses};
 
   PeopleFilter get _filter => PeopleFilter(
     generations: _generations,
     genders: _genders,
     relations: _relations,
+    lifeStatuses: _lifeStatuses,
   );
 
   void _reset() => setState(() {
     _generations.clear();
     _genders.clear();
     _relations.clear();
+    _lifeStatuses.clear();
   });
 
   @override
@@ -437,6 +495,10 @@ class _FilterSheetState extends State<_FilterSheet> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _chip(l10n.allMembers, _filter.count == 0, (_) => _reset()),
+                _group(l10n.lifeStatusLabel, _lifeStatuses, {
+                  LifeStatus.alive: l10n.aliveLabel,
+                  LifeStatus.deceased: l10n.deceasedLabel,
+                }),
                 _group(l10n.generationHeading, _generations, {
                   for (final (g, _) in groupByGeneration(people))
                     g: g == null ? l10n.unlinked : l10n.genShort(g),

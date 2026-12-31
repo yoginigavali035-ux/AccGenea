@@ -712,6 +712,13 @@ class _PrimaryPersonFields extends StatelessWidget {
             onChanged();
           },
         ),
+        LifeStatusSelector(
+          isAlive: controller.isAlive,
+          onChanged: (next) {
+            controller.isAlive = next;
+            onChanged();
+          },
+        ),
         DateField(
           label: l10n.dateOfBirth,
           value: controller.dateOfBirth,
@@ -720,14 +727,17 @@ class _PrimaryPersonFields extends StatelessWidget {
             onChanged();
           },
         ),
-        DateField(
-          label: l10n.deathDate,
-          value: controller.deathDate,
-          onChanged: (v) {
-            controller.deathDate = v;
-            onChanged();
-          },
-        ),
+        if (!controller.isAlive)
+          DateField(
+            label: '${l10n.deathDate} *',
+            value: controller.deathDate,
+            maxDate: DateUtils.dateOnly(DateTime.now()),
+            onChanged: (v) {
+              controller.deathDate = v;
+              onChanged();
+            },
+            validator: (v) => controller.validateDeathDate(v, l10n),
+          ),
         TextFormField(
           controller: controller.birthplace,
           textCapitalization: TextCapitalization.words,
@@ -736,15 +746,16 @@ class _PrimaryPersonFields extends StatelessWidget {
             prefixIcon: const Icon(Icons.location_on_outlined, size: 20),
           ),
         ),
-        TextFormField(
-          controller: controller.contactNumber,
-          keyboardType: TextInputType.phone,
-          decoration: InputDecoration(
-            labelText: l10n.contactNumber,
-            prefixIcon: const Icon(Icons.phone_outlined, size: 20),
+        if (controller.isAlive)
+          TextFormField(
+            controller: controller.contactNumber,
+            keyboardType: TextInputType.phone,
+            decoration: InputDecoration(
+              labelText: l10n.contactNumber,
+              prefixIcon: const Icon(Icons.phone_outlined, size: 20),
+            ),
+            validator: (v) => validateContactNumber(v, l10n),
           ),
-          validator: (v) => validateContactNumber(v, l10n),
-        ),
         TextFormField(
           controller: controller.currentAddress,
           minLines: 2,
@@ -752,7 +763,9 @@ class _PrimaryPersonFields extends StatelessWidget {
           keyboardType: TextInputType.streetAddress,
           textCapitalization: TextCapitalization.sentences,
           decoration: InputDecoration(
-            labelText: l10n.currentAddress,
+            labelText: controller.isAlive
+                ? l10n.currentAddress
+                : l10n.lastKnownAddressLabel,
             prefixIcon: const Icon(Icons.home_outlined, size: 20),
           ),
         ),

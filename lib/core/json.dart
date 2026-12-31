@@ -1,8 +1,35 @@
 typedef Json = Map<String, dynamic>;
 
-List<T> parseList<T>(Object? value, T Function(Json) fromJson) => [
-  for (final item in value as List? ?? const []) fromJson(item as Json),
-];
+/// Extracts a trimmed non-empty identifier from a String, Map (`id`/`_id`), or primitive.
+String? parseOptionalId(Object? value) {
+  if (value is String) {
+    final trimmed = value.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+  if (value is Map) {
+    return parseOptionalId(value['id'] ?? value['_id']);
+  }
+  if (value is num) {
+    return value.toString();
+  }
+  return null;
+}
+
+String parseId(Object? value) => parseOptionalId(value) ?? '';
+
+List<T> parseList<T>(Object? value, T Function(Json) fromJson) {
+  if (value == null) return const [];
+  if (value is! List) {
+    throw const FormatException('Expected a JSON list.');
+  }
+  return [
+    for (final item in value)
+      if (item is Json)
+        fromJson(item)
+      else
+        throw const FormatException('Expected a JSON object inside list.'),
+  ];
+}
 
 /// Person dates travel as `YYYY-MM-DD`. Only the calendar date matters, so it
 /// is kept in local time and never shifted between time zones.

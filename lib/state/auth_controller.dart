@@ -43,6 +43,11 @@ class AuthController extends ChangeNotifier {
         debugPrint('[Auth] Saved session expired -> signedOut');
         return; // Handled by _endSession.
       }
+      if (e.isForbidden) {
+        debugPrint('[Auth] Saved session forbidden -> signedOut (${e.message})');
+        await _endSession(e.message);
+        return;
+      }
       debugPrint(
         '[Auth] Could not reach backend -> unreachable (${e.message})',
       );
@@ -179,7 +184,16 @@ class AuthController extends ChangeNotifier {
   }
 
   /// Re-reads membership, for example after a join request was approved.
-  Future<void> refresh() async => _set(await _repository.me());
+  Future<void> refresh() async {
+    try {
+      _set(await _repository.me());
+    } on ApiException catch (e) {
+      if (e.isForbidden) {
+        await _endSession(e.message);
+      }
+      rethrow;
+    }
+  }
 
   Future<void> logout() async {
     try {

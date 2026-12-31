@@ -42,7 +42,7 @@ class TreeDetails {
   });
 
   factory TreeDetails.fromJson(Json json) => TreeDetails(
-    id: json['id'] as String,
+    id: parseId(json['id'] ?? json['_id']),
     name: json['name'] as String? ?? '',
     kul: json['kul'] as String? ?? '',
     gotra: json['gotra'] as String? ?? '',
@@ -111,14 +111,18 @@ class FamilyTree {
     required this.people,
   });
 
-  factory FamilyTree.fromJson(Json json) => FamilyTree(
-    treeId: json['treeId'] as String?,
-    rootPersonId: json['rootPersonId'] as String?,
-    details: json['tree'] == null
-        ? null
-        : TreeDetails.fromJson(json['tree'] as Json),
-    people: parseList(json['people'], Person.fromJson),
-  );
+  factory FamilyTree.fromJson(Json json) {
+    final rawTree = json['tree'];
+    if (rawTree != null && rawTree is! Json) {
+      throw const FormatException('Invalid tree details payload.');
+    }
+    return FamilyTree(
+      treeId: parseOptionalId(json['treeId']),
+      rootPersonId: parseOptionalId(json['rootPersonId']),
+      details: rawTree is Json ? TreeDetails.fromJson(rawTree) : null,
+      people: parseList(json['people'], Person.fromJson),
+    );
+  }
 
   final String? treeId;
   final String? rootPersonId;
@@ -141,7 +145,7 @@ class TreeSearchSummary {
   });
 
   factory TreeSearchSummary.fromJson(Json json) => TreeSearchSummary(
-    treeId: json['treeId'] as String,
+    treeId: parseId(json['treeId'] ?? json['id'] ?? json['_id']),
     kul: json['kul'] as String? ?? '',
     gotra: json['gotra'] as String? ?? '',
     district: json['district'] as String? ?? '',

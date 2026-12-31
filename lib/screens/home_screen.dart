@@ -356,6 +356,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                             ? const SizedBox.shrink()
                                             : _TreeSearchOverlay(
                                                 people: people,
+                                                filter: _treeFilter.within(
+                                                  people,
+                                                  l10n,
+                                                ),
                                                 controller: controller,
                                                 query: query,
                                                 onSelect: _selectSearchResult,
@@ -544,6 +548,7 @@ class _MobileBottomNav extends StatelessWidget {
 class _TreeSearchOverlay extends StatelessWidget {
   const _TreeSearchOverlay({
     required this.people,
+    this.filter = const PeopleFilter(),
     required this.controller,
     required this.query,
     required this.onSelect,
@@ -551,6 +556,7 @@ class _TreeSearchOverlay extends StatelessWidget {
   });
 
   final List<Person> people;
+  final PeopleFilter filter;
   final TreeController controller;
   final String query;
   final ValueChanged<Person> onSelect;
@@ -598,7 +604,7 @@ class _TreeSearchOverlay extends StatelessWidget {
     final rawMatches = findPeople(
       people,
       query,
-      const PeopleFilter(),
+      filter,
       l10n,
       names,
       langCode,

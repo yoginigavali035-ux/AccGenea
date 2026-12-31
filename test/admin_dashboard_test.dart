@@ -131,6 +131,33 @@ class _FakeAdminBackend {
         }
       }
 
+      if (req.method == 'POST' && path == '/api/auth/login/send-otp') {
+        final body = jsonDecode(req.body) as Map<String, dynamic>;
+        final email = (body['email'] as String? ?? '').toLowerCase();
+        if (email == 'admin@example.com') {
+          currentRole = 'admin';
+        } else if (email == 'gauravk@example.com') {
+          currentRole = 'user_with_tree';
+        } else {
+          currentRole = 'user_no_tree';
+        }
+        return http.Response(
+          jsonEncode({
+            'message': '6-digit OTP sent to your email.',
+            'cooldownSeconds': 30,
+          }),
+          200,
+        );
+      }
+
+      if (req.method == 'POST' && path == '/api/auth/otp/verify') {
+        return http.Response(
+          jsonEncode({'user': _userPayload(currentRole)}),
+          200,
+          headers: {'set-cookie': 'token=jwt-$currentRole; Path=/; HttpOnly'},
+        );
+      }
+
       if (req.method == 'POST' && path == '/api/auth/login') {
         final body = jsonDecode(req.body) as Map<String, dynamic>;
         final email = (body['email'] as String? ?? '').toLowerCase();
@@ -355,10 +382,15 @@ void main() {
       await tester.pumpWidget(GenealogyApp(api: backend.createApi(store: store)));
       await tester.pumpAndSettle();
 
-      // 1. Log in as Administrator (without rootPersonId/approved tree).
+      // 1. Log in as Administrator (without rootPersonId/approved tree) via OTP flow.
       await tester.enterText(find.byType(TextField).at(0), 'admin@example.com');
       await tester.enterText(find.byType(TextField).at(1), 'secret123');
-      await tester.tap(find.text('Sign In'));
+      await tester.tap(find.text('Continue & Send OTP'));
+      await tester.pumpAndSettle();
+      expect(find.text('Verify OTP & Sign in'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, '123456');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Verify OTP & Sign in'));
       await tester.pumpAndSettle();
 
       // Opens Admin Control Panel, NOT Vanshavali setup.
@@ -414,7 +446,7 @@ void main() {
       expect(find.text('Gaurav Kumbhare'), findsOneWidget);
       expect(find.text('YOU'), findsNothing);
       expect(find.byTooltip('Zoom in'), findsOneWidget);
-      expect(find.text('Fit All'), findsOneWidget);
+      expect(find.text('View & Tools'), findsOneWidget);
 
       // Tap member on graph to inspect details & relationships.
       await tester.tap(find.text('Gaurav Kumbhare'));
@@ -482,11 +514,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sign Out').last);
       await tester.pumpAndSettle();
-      expect(find.text('Sign In'), findsOneWidget);
+      expect(find.text('Continue & Send OTP'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField).at(0), 'newuser@example.com');
       await tester.enterText(find.byType(TextField).at(1), 'secret123');
-      await tester.tap(find.text('Sign In'));
+      await tester.tap(find.text('Continue & Send OTP'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, '123456');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Verify OTP & Sign in'));
       await tester.pumpAndSettle();
       expect(find.text('Vanshavali setup'), findsOneWidget);
       expect(find.text('Admin Control Panel'), findsNothing);
@@ -496,7 +532,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).at(0), 'gauravk@example.com');
       await tester.enterText(find.byType(TextField).at(1), 'secret123');
-      await tester.tap(find.text('Sign In'));
+      await tester.tap(find.text('Continue & Send OTP'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, '123456');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Verify OTP & Sign in'));
       await tester.pumpAndSettle();
       expect(find.text('AccGenea'), findsOneWidget);
       expect(find.text('Admin Control Panel'), findsNothing);
@@ -781,6 +821,8 @@ void main() {
       expect(find.text('Shantaram Kumbhare'), findsOneWidget);
 
       // Fit All scales down to fit the full 41-member hierarchy cleanly.
+      await tester.tap(find.text('View & Tools'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Fit All'));
       await tester.pumpAndSettle();
       final fittedPctText = tester
@@ -789,6 +831,7 @@ void main() {
           .data!;
       final fittedPct = int.parse(fittedPctText.replaceAll('%', ''));
       expect(fittedPct, lessThan(initialPct));
+      expect(fittedPct, greaterThanOrEqualTo(42));
 
       // Zoom In increases scale.
       await tester.tap(find.byTooltip('Zoom in'));
@@ -832,7 +875,9 @@ void main() {
         'Generation Card Tree',
         'Classic Family Tree',
       ]) {
-        await tester.tap(find.byTooltip('Layout'));
+        await tester.tap(find.text('View & Tools'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Layout'));
         await tester.pumpAndSettle();
         await tester.tap(find.text(layoutTitle));
         await tester.pumpAndSettle();
@@ -952,7 +997,9 @@ void main() {
       await tester.pumpAndSettle();
 
       // Open Layout selector and choose Generation Card Tree.
-      await tester.tap(find.byTooltip('Layout'));
+      await tester.tap(find.text('View & Tools'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Layout'));
       await tester.pumpAndSettle();
       expect(find.text('Generation Card Tree'), findsOneWidget);
       expect(
@@ -981,6 +1028,8 @@ void main() {
       expect(find.text('Gaurav Kumbhare'), findsOneWidget);
 
       // Controls work in Admin Generation Card Tree.
+      await tester.tap(find.text('View & Tools'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Fit All'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Zoom in'));
@@ -1257,6 +1306,143 @@ void main() {
           findsOneWidget,
         );
       }
+    },
+  );
+
+  testWidgets(
+    'AdminTotalMembersScreen supports Alive/Deceased filtering and AdminMemberDetailsSheet displays Age at death and Last Known Address',
+    (tester) async {
+      final api = ApiClient(
+        sessionStore: MemorySessionStore('admin-jwt'),
+        httpClient: MockClient((req) async {
+          if (req.url.path == '/api/auth/me') {
+            return http.Response(
+              jsonEncode({
+                'user': {
+                  'id': 'u-admin',
+                  'email': 'admin@example.com',
+                  'role': 'admin',
+                  'treeId': null,
+                  'rootPersonId': null,
+                  'membershipStatus': 'none',
+                },
+              }),
+              200,
+            );
+          }
+          if (req.url.path == '/api/admin/hierarchies') {
+            return http.Response(
+              jsonEncode({
+                'hierarchies': [
+                  {
+                    'id': 'h1',
+                    'name': 'Kumbhare Family',
+                    'kul': 'Kumbhare',
+                    'gotra': 'Khalap',
+                    'district': 'Nashik',
+                    'taluka': 'Nashik',
+                    'nativeVillage': 'Nashik',
+                    'memberCount': 2,
+                    'generationCount': 2,
+                    'userCount': 1,
+                    'isBlocked': false,
+                  },
+                ],
+              }),
+              200,
+            );
+          }
+          if (req.url.path == '/api/admin/hierarchies/h1/graph') {
+            return http.Response(
+              jsonEncode({
+                'tree': {
+                  'id': 'h1',
+                  'name': 'Kumbhare Family',
+                  'kul': 'Kumbhare',
+                  'gotra': 'Khalap',
+                  'district': 'Nashik',
+                  'taluka': 'Nashik',
+                  'nativeVillage': 'Nashik',
+                  'memberCount': 2,
+                  'generationCount': 2,
+                  'userCount': 1,
+                  'isBlocked': false,
+                },
+                'people': [
+                  {
+                    'id': 'adm_dead',
+                    'name': 'Kamal Kumbhare',
+                    'gender': 'female',
+                    'dateOfBirth': '1944-05-10',
+                    'deathDate': '2018-03-01',
+                    'isAlive': false,
+                    'birthplace': 'Nashik',
+                    'currentAddress': 'Ancestral Home, Nashik',
+                    'generation': 1,
+                    'parents': const [],
+                    'spouses': const [],
+                  },
+                  {
+                    'id': 'adm_alive',
+                    'name': 'Shantaram Kumbhare',
+                    'gender': 'male',
+                    'dateOfBirth': '1950-03-15',
+                    'isAlive': true,
+                    'birthplace': 'Sinnar',
+                    'currentAddress': 'College Road, Nashik',
+                    'generation': 2,
+                    'parents': [
+                      {'personId': 'adm_dead', 'type': 'biological'},
+                    ],
+                    'spouses': const [],
+                  },
+                ],
+              }),
+              200,
+            );
+          }
+          return http.Response(jsonEncode(const {}), 200);
+        }),
+      );
+
+      final auth = AuthController(api, AuthRepository(api));
+      await auth.restore();
+
+      tester.view.physicalSize = const Size(412, 892);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider.value(value: AdminRepository(api)),
+            ChangeNotifierProvider.value(value: auth),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: AdminTotalMembersScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('All (2)'), findsOneWidget);
+      expect(find.text('Alive (1)'), findsOneWidget);
+      expect(find.text('Deceased (1)'), findsOneWidget);
+
+      await tester.tap(find.text('Deceased (1)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kamal Kumbhare'), findsOneWidget);
+      expect(find.text('Shantaram Kumbhare'), findsNothing);
+
+      await tester.tap(find.text('Kamal Kumbhare'));
+      await tester.pumpAndSettle();
+      expect(find.text('Life Status'), findsOneWidget);
+      expect(find.text('Age at death'), findsOneWidget);
+      expect(find.text('73 Years'), findsOneWidget);
+      expect(find.text('Last Known Address'), findsOneWidget);
+      expect(find.text('Ancestral Home, Nashik'), findsOneWidget);
     },
   );
 }

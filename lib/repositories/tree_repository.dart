@@ -1,4 +1,5 @@
 import '../core/api_client.dart';
+import '../core/api_exception.dart';
 import '../core/json.dart';
 import '../models/family_tree.dart';
 
@@ -186,8 +187,20 @@ class TreeRepository {
     return TreeSearchResult.fromJson(json);
   }
 
-  Future<FamilyTree> getTree() async =>
-      FamilyTree.fromJson(await _api.get('/api/tree'));
+  Future<FamilyTree> getTree() async {
+    final json = await _api.get('/api/tree');
+    try {
+      return FamilyTree.fromJson(json);
+    } on FormatException {
+      throw const ApiException(
+        'Unexpected family tree response from server. Please try again.',
+      );
+    } on TypeError {
+      throw const ApiException(
+        'Unexpected family tree response from server. Please try again.',
+      );
+    }
+  }
 
   Future<TreeDetails> updateDetails(TreeDetailsInput input) async {
     final json = await _api.patch('/api/tree/details', body: input.toJson());

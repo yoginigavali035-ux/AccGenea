@@ -5,7 +5,7 @@ class ParentLink {
   const ParentLink({required this.personId, required this.type});
 
   factory ParentLink.fromJson(Json json) => ParentLink(
-    personId: json['personId'] as String,
+    personId: parseId(json['personId'] ?? json['person']),
     type: ParentType.parse(json['type']),
   );
 
@@ -22,6 +22,19 @@ String capitalizeWords(String text) => text != text.toLowerCase()
         (m) => '${m[1]}${m[2]!.toUpperCase()}',
       );
 
+/// Calculates whole calendar years between [dateOfBirth] and [atDate] (or today),
+/// returning null when dates are missing or inverted.
+int? calculateAgeYears(DateTime? dateOfBirth, {DateTime? atDate, DateTime? now}) {
+  if (dateOfBirth == null) return null;
+  final end = atDate ?? now ?? DateTime.now();
+  var years = end.year - dateOfBirth.year;
+  if (end.month < dateOfBirth.month ||
+      (end.month == dateOfBirth.month && end.day < dateOfBirth.day)) {
+    years--;
+  }
+  return years < 0 ? null : years;
+}
+
 /// A family member as returned by the people and tree endpoints.
 class Person {
   const Person({
@@ -32,6 +45,7 @@ class Person {
     this.birthplace = '',
     this.marriageDate,
     this.deathDate,
+    this.isAlive = true,
     this.currentPlace = '',
     this.contactNumber = '',
     this.email = '',
@@ -67,14 +81,30 @@ class Person {
     final directAddress = (json['currentAddress'] as String? ?? '').trim();
     final address = (json['address'] as String? ?? '').trim();
 
+    final id = parseId(json['id'] ?? json['_id']);
+    if (id.isEmpty) {
+      throw const FormatException('Missing person identifier.');
+    }
+    final rawSpouses = json['spouses'];
+    final spouseIds = <String>[
+      if (rawSpouses is List)
+        for (final entry in rawSpouses) ?parseOptionalId(entry),
+    ];
+
+    final deathDate = parseDateOnly(json['deathDate']);
+    final isAlive = deathDate != null
+        ? false
+        : (json['isAlive'] as bool? ?? true);
+
     return Person(
-      id: json['id'] as String,
-      name: json['name'] as String,
+      id: id,
+      name: json['name'] as String? ?? '',
       gender: Gender.parse(json['gender']),
       dateOfBirth: parseDateOnly(json['dateOfBirth']),
       birthplace: json['birthplace'] as String? ?? '',
       marriageDate: parseDateOnly(json['marriageDate']),
-      deathDate: parseDateOnly(json['deathDate']),
+      deathDate: deathDate,
+      isAlive: isAlive,
       currentPlace: json['currentPlace'] as String? ?? '',
       contactNumber: directContact.isNotEmpty ? directContact : phone,
       email: (json['email'] as String? ?? '').trim(),
@@ -87,14 +117,14 @@ class Person {
       gotra: json['gotra'] as String? ?? '',
       photoUrl: json['photoUrl'] as String? ?? '',
       parents: parseList(json['parents'], ParentLink.fromJson),
-      spouses: List<String>.from(json['spouses'] as List? ?? const []),
+      spouses: spouseIds,
       createdAt: parseTimestamp(json['createdAt']),
       updatedAt: parseTimestamp(json['updatedAt']),
       isClaimed: json['isClaimed'] as bool? ?? false,
       canEdit: json['canEdit'] as bool? ?? false,
       canDelete: json['canDelete'] as bool? ?? false,
-      level: json['level'] as int?,
-      generation: json['generation'] as int?,
+      level: (json['level'] as num?)?.toInt(),
+      generation: (json['generation'] as num?)?.toInt(),
       relationToUser: json['relationToUser'] as String?,
       isSelf: json['isSelf'] as bool? ?? false,
       hasContactNumber:
@@ -118,6 +148,19 @@ class Person {
   final String birthplace;
   final DateTime? marriageDate;
   final DateTime? deathDate;
+  final bool isAlive;
+
+  bool get isDeceased => !isAlive;
+  LifeStatus get lifeStatus => isAlive ? LifeStatus.alive : LifeStatus.deceased;
+
+  /// Living members compute current age from DOB; deceased members compute
+  /// age at death only when both DOB and death date are recorded.
+  int? ageYears({DateTime? now}) {
+    if (isAlive) return calculateAgeYears(dateOfBirth, now: now);
+    if (deathDate == null) return null;
+    return calculateAgeYears(dateOfBirth, atDate: deathDate);
+  }
+
   final String currentPlace;
   final String contactNumber;
   final String email;
@@ -164,6 +207,7 @@ class Person {
     birthplace: birthplace,
     marriageDate: marriageDate,
     deathDate: deathDate,
+    isAlive: isAlive,
     currentPlace: currentPlace,
     contactNumber: contactNumber,
     email: email,
@@ -202,6 +246,7 @@ class Person {
     birthplace: birthplace,
     marriageDate: marriageDate,
     deathDate: deathDate,
+    isAlive: isAlive,
     currentPlace: currentPlace,
     contactNumber: contactNumber,
     email: email,
@@ -241,6 +286,7 @@ class PersonInput {
     this.birthplace = '',
     this.marriageDate,
     this.deathDate,
+    this.isAlive = true,
     this.currentPlace = '',
     this.contactNumber = '',
     this.email = '',
@@ -259,6 +305,7 @@ class PersonInput {
   final String birthplace;
   final DateTime? marriageDate;
   final DateTime? deathDate;
+  final bool isAlive;
   final String currentPlace;
   final String contactNumber;
   final String email;
@@ -279,7 +326,8 @@ class PersonInput {
     'dateOfBirth': formatDateOnly(dateOfBirth),
     'birthplace': birthplace.trim(),
     'marriageDate': formatDateOnly(marriageDate),
-    'deathDate': formatDateOnly(deathDate),
+    'deathDate': isAlive ? null : formatDateOnly(deathDate),
+    'isAlive': isAlive,
     'currentPlace': currentPlace.trim(),
     'contactNumber': contactNumber.trim(),
     'phone': contactNumber.trim(),

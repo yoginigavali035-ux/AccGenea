@@ -18,6 +18,8 @@ import 'tree_layout_sheet.dart';
 
 enum _ConnectorKind { biological, adoptive, step, spouse }
 
+enum _ViewToolAction { centerOnMe, layout, filters, fitAll, alive, deceased }
+
 class _ConnectorSpec {
   const _ConnectorSpec({
     required this.path,
@@ -89,12 +91,12 @@ class TreeView extends StatefulWidget {
 }
 
 class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin {
-  static const _minScale = 0.14;
+  static const _minScale = 0.22;
   static const _maxScale = 2.2;
   static const _zoomStep = 0.16;
-  static const _canvasLeftPad = 24.0;
-  static const _canvasRightPad = 92.0;
-  static const _canvasBottomPad = 128.0;
+  static const _canvasLeftPad = 16.0;
+  static const _canvasRightPad = 84.0;
+  static const _canvasBottomPad = 88.0;
 
   final _transformController = TransformationController();
   late final AnimationController _animController = AnimationController(
@@ -106,6 +108,7 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
   TreeLayoutController? _layoutController;
   TreeLayoutMode _localLayoutMode = TreeLayoutMode.classic;
   bool _layoutSelectorOpen = false;
+  bool _toolsMenuOpen = false;
   String? _radialFocusId;
 
   int? _localGeneration;
@@ -208,6 +211,7 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
         !_setEquals(old.filter.generations, widget.filter.generations) ||
         !_setEquals(old.filter.genders, widget.filter.genders) ||
         !_setEquals(old.filter.relations, widget.filter.relations) ||
+        !_setEquals(old.filter.lifeStatuses, widget.filter.lifeStatuses) ||
         old.currentUserPersonId != widget.currentUserPersonId;
 
     if (dataChanged) {
@@ -378,7 +382,7 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
     final canvasSize = _canvasSize();
     final scaledW = canvasSize.width * scale;
     final scaledH = canvasSize.height * scale;
-    const slack = 120.0;
+    const slack = 220.0;
     final minX = math.min(slack, _viewportW - scaledW - slack);
     final maxX = math.max(slack, _viewportW - slack);
     final minY = math.min(slack, _viewportH - scaledH - slack);
@@ -404,15 +408,126 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
     return math.max(_canvasLeftPad, centered);
   }
 
+  double get _fitReadableMinScale => switch (_layout.mode) {
+    TreeLayoutMode.compact => 0.46,
+    TreeLayoutMode.radial => 0.44,
+    _ => 0.42,
+  };
+
+  /// Computes the tight visual bounding box of all visible cards, generation
+  /// headers/bands, and connectors in scene coordinates (without dead outer pad).
+  Rect _graphContentBounds(double originX) {
+    if (_layout.positions.isEmpty) return Rect.zero;
+    var minLeft = double.infinity;
+    var minTop = double.infinity;
+    var maxRight = double.negativeInfinity;
+    var maxBottom = double.negativeInfinity;
+
+    final cardW = _layout.cardSize.width;
+    final cardH = _layout.cardSize.height;
+    for (final p in _filteredPeople) {
+      final pos = _layout.positions[p.id];
+      if (pos == null) continue;
+      final left = originX + pos.dx;
+      final top = pos.dy;
+      minLeft = math.min(minLeft, left);
+      minTop = math.min(minTop, top);
+      maxRight = math.max(maxRight, left + cardW);
+      maxBottom = math.max(maxBottom, top + cardH);
+    }
+    if (!minLeft.isFinite) return Rect.zero;
+
+    final mode = _layout.mode;
+    if (mode == TreeLayoutMode.generationCard) {
+      minLeft -= 14.0;
+      maxRight += 14.0;
+      minTop -= 12.0;
+      maxBottom += 12.0;
+    }
+
+    if (mode == TreeLayoutMode.classic ||
+        mode == TreeLayoutMode.compact ||
+        mode == TreeLayoutMode.generationCard) {
+      final bannerOffset = mode == TreeLayoutMode.compact
+          ? 40.0
+          : (mode == TreeLayoutMode.generationCard ? 56.0 : 52.0);
+      for (final row in _layout.rows) {
+        if (row.showBanner && row.people.isNotEmpty) {
+          minTop = math.min(minTop, row.topY - bannerOffset);
+        }
+      }
+    } else if (mode == TreeLayoutMode.horizontal) {
+      if (_layout.columns.isNotEmpty) {
+        minTop = math.min(minTop, 8.0);
+      }
+    } else if (mode == TreeLayoutMode.radial &&
+        _layout.radialCenter != null &&
+        _layout.ringRadii.isNotEmpty) {
+      final center = _layout.radialCenter! + Offset(originX, 0);
+      final maxR = _layout.ringRadii.last;
+      minLeft = math.min(minLeft, center.dx - maxR);
+      maxRight = math.max(maxRight, center.dx + maxR);
+      minTop = math.min(minTop, center.dy - maxR);
+      maxBottom = math.max(maxBottom, center.dy + maxR);
+    }
+
+    // Small stroke allowance for parent-child elbows / multi-spouse bridges.
+    const margin = 8.0;
+    return Rect.fromLTRB(
+      minLeft - margin,
+      minTop - margin,
+      maxRight + margin,
+      maxBottom + margin,
+    );
+  }
+
+  Rect _fullSafeViewportRect() {
+    const left = 10.0;
+    const right = 10.0;
+    const top = 8.0;
+    final bottom = widget.onAddRelative != null ? 58.0 : 12.0;
+    final w = math.max(120.0, _viewportW - left - right);
+    final h = math.max(140.0, _viewportH - top - bottom);
+    return Rect.fromLTWH(left, top, w, h);
+  }
+
   Rect _usableViewportRect() {
-    const left = 14.0;
-    // Leave clearance for right-side floating pills (Layout, Filters, Center on Me).
-    const rightReserve = 86.0;
-    const top = 10.0;
-    final bottomReserve = widget.onAddRelative != null ? 68.0 : 14.0;
+    const left = 12.0;
+    const rightReserve = 12.0;
+    const top = 8.0;
+    final bottomReserve = widget.onAddRelative != null ? 62.0 : 12.0;
     final w = math.max(120.0, _viewportW - left - rightReserve);
     final h = math.max(140.0, _viewportH - top - bottomReserve);
     return Rect.fromLTWH(left, top, w, h);
+  }
+
+  bool _overlapsFloatingControls(
+    double originX,
+    double scale,
+    double tx,
+    double ty,
+  ) {
+    final addRelativePill = widget.onAddRelative != null
+        ? Rect.fromLTWH(_viewportW - 168.0, _viewportH - 60.0, 168.0, 60.0)
+        : null;
+    if (addRelativePill == null) return false;
+
+    final cardW = _layout.cardSize.width * scale;
+    final cardH = _layout.cardSize.height * scale;
+    for (final p in _filteredPeople) {
+      final pos = _layout.positions[p.id];
+      if (pos == null) continue;
+      final screenRect = Rect.fromLTWH(
+        (originX + pos.dx) * scale + tx,
+        pos.dy * scale + ty,
+        cardW,
+        cardH,
+      );
+      if (screenRect.overlaps(addRelativePill)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   void _setMatrix(double tx, double ty, double scale, {required bool animate}) {
@@ -426,32 +541,90 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
     }
   }
 
+  (double tx, double ty, double scale) _computeFitTransform(
+    Rect rect,
+    Rect bounds,
+    double originX, {
+    required double minReadable,
+  }) {
+    final contentW = math.max(1.0, bounds.width);
+    final contentH = math.max(1.0, bounds.height);
+    final rawFitScale = math.min(rect.width / contentW, rect.height / contentH);
+    final fitScale = rawFitScale.clamp(minReadable, 1.0);
+
+    // Anchor on radial center for wide radial trees so the selected member stays centered.
+    final anchorX =
+        (_layout.mode == TreeLayoutMode.radial &&
+            _layout.radialCenter != null &&
+            rawFitScale < minReadable)
+        ? (_layout.radialCenter!.dx + originX)
+        : bounds.center.dx;
+    final anchorY =
+        (_layout.mode == TreeLayoutMode.radial &&
+            _layout.radialCenter != null &&
+            rawFitScale < minReadable)
+        ? _layout.radialCenter!.dy
+        : bounds.center.dy;
+
+    final double targetTx;
+    if (_layout.mode == TreeLayoutMode.horizontal &&
+        contentW * fitScale > rect.width) {
+      targetTx = rect.left - bounds.left * fitScale;
+    } else {
+      targetTx = rect.center.dx - anchorX * fitScale;
+    }
+
+    final double targetTy;
+    if (contentH * fitScale > rect.height) {
+      targetTy = rect.top - bounds.top * fitScale;
+    } else {
+      targetTy = rect.center.dy - anchorY * fitScale;
+    }
+
+    return (targetTx, targetTy, fitScale);
+  }
+
   void _fitAll({bool animate = true}) {
     if (_viewportW <= 0 || _viewportH <= 0 || _layout.positions.isEmpty) return;
     _userAdjustedViewport = true;
     final canvasSize = _canvasSize();
     final originX = _treeOriginX(canvasSize);
-    final rect = _usableViewportRect();
-    final contentW = math.max(1.0, _layout.size.width + 20);
-    final contentH = math.max(1.0, _layout.size.height + 20);
-    final fitScale = math
-        .min(rect.width / contentW, rect.height / contentH)
-        .clamp(_minScale, 1.0);
+    final bounds = _graphContentBounds(originX);
+    if (bounds.isEmpty) return;
 
-    final treeCenterX = originX + _layout.size.width / 2;
-    final treeCenterY = _layout.size.height / 2;
-    final targetTx = rect.center.dx - treeCenterX * fitScale;
-    final targetTy = rect.center.dy - treeCenterY * fitScale;
-    _setMatrix(targetTx, targetTy, fitScale, animate: animate);
+    final fullRect = _fullSafeViewportRect();
+    var result = _computeFitTransform(
+      fullRect,
+      bounds,
+      originX,
+      minReadable: _fitReadableMinScale,
+    );
+
+    // If full-width framing places cards beneath floating pills while a tighter
+    // unobstructed rect exists, fit inside the pill-cleared area instead.
+    if (_overlapsFloatingControls(originX, result.$3, result.$1, result.$2)) {
+      final clearedRect = _usableViewportRect();
+      result = _computeFitTransform(
+        clearedRect,
+        bounds,
+        originX,
+        minReadable: _fitReadableMinScale,
+      );
+    }
+
+    _setMatrix(result.$1, result.$2, result.$3, animate: animate);
   }
 
   void _applyInitialViewport({bool animate = false}) {
     if (_viewportW <= 0 || _viewportH <= 0 || _layout.positions.isEmpty) return;
     final canvasSize = _canvasSize();
     final originX = _treeOriginX(canvasSize);
+    final bounds = _graphContentBounds(originX);
+    if (bounds.isEmpty) return;
+
     final rect = _usableViewportRect();
-    final contentW = math.max(1.0, _layout.size.width + 20);
-    final contentH = math.max(1.0, _layout.size.height + 20);
+    final contentW = math.max(1.0, bounds.width);
+    final contentH = math.max(1.0, bounds.height);
     final rawFitScale = math.min(rect.width / contentW, rect.height / contentH);
     final isCompact =
         _layout.mode == TreeLayoutMode.compact ||
@@ -462,10 +635,8 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
 
     if (rawFitScale >= readableMinScale) {
       final scale = rawFitScale.clamp(readableMinScale, 1.0);
-      final treeCenterX = originX + _layout.size.width / 2;
-      final treeCenterY = _layout.size.height / 2;
-      final tx = rect.center.dx - treeCenterX * scale;
-      final ty = rect.center.dy - treeCenterY * scale;
+      final tx = rect.center.dx - bounds.center.dx * scale;
+      final ty = rect.center.dy - bounds.center.dy * scale;
       _setMatrix(tx, ty, scale, animate: animate);
       return;
     }
@@ -483,8 +654,8 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
       anchorScene = _layout.radialCenter! + Offset(originX, 0);
       anchorScreen = rect.center;
     } else if (_layout.mode == TreeLayoutMode.horizontal) {
-      anchorScene = Offset(originX, _layout.size.height / 2);
-      anchorScreen = Offset(rect.left + 12, rect.center.dy);
+      anchorScene = Offset(bounds.left, bounds.center.dy);
+      anchorScreen = Offset(rect.left + 8, rect.center.dy);
     } else {
       final selfPos = _resolvedSelfId != null
           ? _layout.positions[_resolvedSelfId!]
@@ -502,15 +673,15 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
             .reduce(math.max);
         anchorX = originX + (minTopX + maxTopX) / 2;
       } else {
-        anchorX = originX + _layout.size.width / 2;
+        anchorX = bounds.center.dx;
       }
 
-      if (_layout.size.height * scale <= rect.height) {
-        anchorScene = Offset(anchorX, _layout.size.height / 2);
+      if (bounds.height * scale <= rect.height) {
+        anchorScene = Offset(anchorX, bounds.center.dy);
         anchorScreen = rect.center;
       } else {
-        anchorScene = Offset(anchorX, 0);
-        anchorScreen = Offset(rect.center.dx, rect.top + 10);
+        anchorScene = Offset(anchorX, bounds.top);
+        anchorScreen = Offset(rect.center.dx, rect.top + 4);
       }
     }
 
@@ -623,6 +794,7 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
         _localGeneration = gen;
         _recomputeData();
         _pendingInitialFit = true;
+        _userAdjustedViewport = false;
       });
     }
   }
@@ -635,6 +807,7 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
         _localFilter = next;
         _recomputeData();
         _pendingInitialFit = true;
+        _userAdjustedViewport = false;
       });
     }
   }
@@ -692,6 +865,7 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
         generations: {draftGen},
         genders: draft.genders,
         relations: draft.relations,
+        lifeStatuses: draft.lifeStatuses,
       );
     }
 
@@ -711,6 +885,7 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
                 generations: next,
                 genders: draft.genders,
                 relations: draft.relations,
+                lifeStatuses: draft.lifeStatuses,
               );
               draftGen = next.length == 1 ? next.single : null;
             });
@@ -724,6 +899,7 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
                 generations: draft.generations,
                 genders: next,
                 relations: draft.relations,
+                lifeStatuses: draft.lifeStatuses,
               );
             });
           }
@@ -736,6 +912,20 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
                 generations: draft.generations,
                 genders: draft.genders,
                 relations: next,
+                lifeStatuses: draft.lifeStatuses,
+              );
+            });
+          }
+
+          void toggleLifeStatus(LifeStatus s) {
+            final next = {...draft.lifeStatuses};
+            if (!next.add(s)) next.remove(s);
+            setSheetState(() {
+              draft = PeopleFilter(
+                generations: draft.generations,
+                genders: draft.genders,
+                relations: draft.relations,
+                lifeStatuses: next,
               );
             });
           }
@@ -780,6 +970,26 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
                     child: ListView(
                       controller: scroll,
                       children: [
+                        _FilterHeading(l10n.lifeStatusLabel),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            for (final s in LifeStatus.values)
+                              FilterChip(
+                                label: Text(
+                                  s == LifeStatus.alive
+                                      ? l10n.aliveLabel
+                                      : l10n.deceasedLabel,
+                                ),
+                                selected: draft.lifeStatuses.contains(s),
+                                selectedColor: Brand.mintSoft,
+                                checkmarkColor: Brand.emeraldDeep,
+                                onSelected: (_) => toggleLifeStatus(s),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
                         _FilterHeading(l10n.generationHeading),
                         Wrap(
                           spacing: 8,
@@ -846,6 +1056,7 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
                           ? PeopleFilter(
                               genders: draft.genders,
                               relations: draft.relations,
+                              lifeStatuses: draft.lifeStatuses,
                             )
                           : draft;
                       Navigator.of(ctx).pop((normalizedGen, cleanFilter));
@@ -881,9 +1092,20 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
     final activeFilterCount =
         _effectiveFilter.count + (activeGen != null ? 1 : 0);
 
+    final aliveCount = _fullPeople.where((p) => p.isAlive).length;
+    final deceasedCount = _fullPeople.length - aliveCount;
+
     return Column(
       children: [
-        _buildTopControlsBar(l10n, counts, generations, activeGen),
+        _buildTopControlsBar(
+          l10n,
+          counts,
+          generations,
+          activeGen,
+          activeFilterCount: activeFilterCount,
+          aliveCount: aliveCount,
+          deceasedCount: deceasedCount,
+        ),
         Expanded(
           child: _fullPeople.isEmpty
               ? _EmptyTreeState(label: l10n.noFamilyMembersYet)
@@ -906,49 +1128,6 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
                             )
                           : _buildDiagramCanvas(),
                     ),
-                    // Right-side floating controls (Center on Me, Layout, Filters).
-                    Positioned(
-                      right: 10,
-                      top: 8,
-                      bottom: widget.onAddRelative != null ? 68 : 10,
-                      child: Align(
-                        alignment: Alignment.topRight,
-                        child: SingleChildScrollView(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (_resolvedSelfId != null) ...[
-                                _FloatingControlPill(
-                                  icon: Icons.my_location_rounded,
-                                  iconColor: Brand.emerald,
-                                  label: l10n.centerOnMe,
-                                  tooltip: l10n.centerOnMe,
-                                  onTap: _centerOnMe,
-                                ),
-                                const SizedBox(height: 8),
-                              ],
-                              _FloatingControlPill(
-                                icon: Icons.account_tree_outlined,
-                                iconColor: Brand.tealDeep,
-                                label: l10n.layoutLabel,
-                                tooltip: l10n.layoutLabel,
-                                active: _layoutSelectorOpen,
-                                onTap: _openLayoutSheet,
-                              ),
-                              const SizedBox(height: 8),
-                              _FloatingControlPill(
-                                icon: Icons.tune_rounded,
-                                iconColor: Brand.tealDeep,
-                                label: l10n.filtersLabel,
-                                tooltip: l10n.filtersLabel,
-                                badgeCount: activeFilterCount,
-                                onTap: _openFilterSheet,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
                     // Bottom-right Add Relative CTA.
                     if (widget.onAddRelative != null && _fullPeople.isNotEmpty)
                       Positioned(
@@ -966,12 +1145,34 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
     );
   }
 
+  void _selectLifeStatusFilter(LifeStatus? status) {
+    final nextStatuses = status == null ? const <LifeStatus>{} : {status};
+    final cur = _effectiveFilter;
+    _setFilter(
+      PeopleFilter(
+        generations: cur.generations,
+        genders: cur.genders,
+        relations: cur.relations,
+        lifeStatuses: nextStatuses,
+      ),
+    );
+  }
+
   Widget _buildTopControlsBar(
     AppLocalizations l10n,
     Map<int, int> counts,
     List<int> generations,
-    int? selectedGen,
-  ) {
+    int? selectedGen, {
+    required int activeFilterCount,
+    required int aliveCount,
+    required int deceasedCount,
+  }) {
+    final lifeStatuses = _effectiveFilter.lifeStatuses;
+    final aliveSelected =
+        lifeStatuses.length == 1 && lifeStatuses.contains(LifeStatus.alive);
+    final deceasedSelected =
+        lifeStatuses.length == 1 && lifeStatuses.contains(LifeStatus.deceased);
+
     final dropdown = _GenerationDropdown(
       selectedGeneration: selectedGen,
       generations: generations,
@@ -987,42 +1188,91 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
             maxScale: _maxScale,
             onZoomOut: () => _stepZoom(-_zoomStep),
             onZoomIn: () => _stepZoom(_zoomStep),
-            onFitAll: _fitAll,
           )
         : const SizedBox.shrink();
 
+    final viewAndTools = _ViewAndToolsDropdown(
+      label: l10n.viewAndTools,
+      centerOnMeLabel: l10n.centerOnMe,
+      layoutLabel: l10n.layoutLabel,
+      filtersLabel: l10n.filtersLabel,
+      fitAllLabel: l10n.fitAll,
+      aliveLabel: l10n.aliveCount(aliveCount),
+      deceasedLabel: l10n.deceasedCount(deceasedCount),
+      showCenterOnMe: _resolvedSelfId != null,
+      canFitAll: _filteredPeople.isNotEmpty,
+      aliveSelected: aliveSelected,
+      deceasedSelected: deceasedSelected,
+      badgeCount: activeFilterCount,
+      isOpen: _toolsMenuOpen || _layoutSelectorOpen,
+      onOpened: () {
+        if (mounted) setState(() => _toolsMenuOpen = true);
+      },
+      onCanceled: () {
+        if (mounted) setState(() => _toolsMenuOpen = false);
+      },
+      onSelected: (action) {
+        if (mounted) setState(() => _toolsMenuOpen = false);
+        switch (action) {
+          case _ViewToolAction.centerOnMe:
+            _centerOnMe();
+          case _ViewToolAction.layout:
+            _openLayoutSheet();
+          case _ViewToolAction.filters:
+            _openFilterSheet();
+          case _ViewToolAction.fitAll:
+            _fitAll();
+          case _ViewToolAction.alive:
+            _selectLifeStatusFilter(aliveSelected ? null : LifeStatus.alive);
+          case _ViewToolAction.deceased:
+            _selectLifeStatusFilter(
+              deceasedSelected ? null : LifeStatus.deceased,
+            );
+        }
+      },
+    );
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        final singleRow = constraints.maxWidth >= 384;
+        final maxW = constraints.maxWidth;
+        final horizontalPad = maxW >= 390 ? 10.0 : 8.0;
+        final innerW = math.max(0.0, maxW - horizontalPad * 2);
         return MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.1,
           child: Container(
+            width: double.infinity,
             color: Brand.ivory,
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
-            child: singleRow
-                ? Row(
-                    children: [
-                      Flexible(child: dropdown),
-                      if (_filteredPeople.isNotEmpty) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          width: 1,
-                          height: 22,
-                          color: const Color(0xFFD6E5DD),
-                        ),
-                        const SizedBox(width: 8),
-                        zoomBar,
-                      ],
-                    ],
+            padding: EdgeInsets.fromLTRB(horizontalPad, 8, horizontalPad, 6),
+            child: maxW >= 344
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.center,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minWidth: innerW),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          dropdown,
+                          if (_filteredPeople.isNotEmpty) ...[
+                            const SizedBox(width: 6),
+                            zoomBar,
+                          ],
+                          const SizedBox(width: 6),
+                          viewAndTools,
+                        ],
+                      ),
+                    ),
                   )
                 : Wrap(
-                    spacing: 8,
+                    spacing: 6,
                     runSpacing: 6,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     alignment: WrapAlignment.spaceBetween,
                     children: [
                       dropdown,
                       if (_filteredPeople.isNotEmpty) zoomBar,
+                      viewAndTools,
                     ],
                   ),
           ),
@@ -1078,7 +1328,7 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
         return InteractiveViewer(
           transformationController: _transformController,
           constrained: false,
-          boundaryMargin: const EdgeInsets.all(140),
+          boundaryMargin: const EdgeInsets.all(240),
           minScale: _minScale,
           maxScale: _maxScale,
           panEnabled: true,
@@ -1133,6 +1383,7 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
                                         ? 56
                                         : 52)),
                           canvasWidth: canvasSize.width,
+                          centerX: originX + _layout.size.width / 2,
                           compact: mode == TreeLayoutMode.compact,
                         ),
                   if (mode == TreeLayoutMode.horizontal)
@@ -1373,7 +1624,7 @@ class _GenerationDropdown extends StatelessWidget {
       ],
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
@@ -1426,7 +1677,6 @@ class _ZoomControlBar extends StatefulWidget {
     required this.maxScale,
     required this.onZoomOut,
     required this.onZoomIn,
-    required this.onFitAll,
   });
 
   final TransformationController controller;
@@ -1434,7 +1684,6 @@ class _ZoomControlBar extends StatefulWidget {
   final double maxScale;
   final VoidCallback onZoomOut;
   final VoidCallback onZoomIn;
-  final VoidCallback onFitAll;
 
   @override
   State<_ZoomControlBar> createState() => _ZoomControlBarState();
@@ -1503,7 +1752,6 @@ class _ZoomControlBarState extends State<_ZoomControlBar> {
       canZoomIn: _canZoomIn,
       onZoomOut: widget.onZoomOut,
       onZoomIn: widget.onZoomIn,
-      onFitAll: widget.onFitAll,
     );
   }
 }
@@ -1515,7 +1763,6 @@ class _ZoomControlRow extends StatelessWidget {
     required this.canZoomIn,
     required this.onZoomOut,
     required this.onZoomIn,
-    required this.onFitAll,
   });
 
   final int percent;
@@ -1523,103 +1770,54 @@ class _ZoomControlRow extends StatelessWidget {
   final bool canZoomIn;
   final VoidCallback onZoomOut;
   final VoidCallback onZoomIn;
-  final VoidCallback onFitAll;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.1,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerRight,
+      child: Container(
+        height: 34,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFD6E5DD)),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x0E064E46),
+              blurRadius: 6,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              height: 34,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFD6E5DD)),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x0E064E46),
-                    blurRadius: 6,
-                    offset: Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _ZoomIconButton(
-                    icon: Icons.remove_rounded,
-                    tooltip: l10n.zoomOut,
-                    enabled: canZoomOut,
-                    onTap: onZoomOut,
-                  ),
-                  Container(width: 1, height: 18, color: const Color(0xFFE2E8F0)),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 9),
-                    child: Text(
-                      '$percent%',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: Brand.navy,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                  Container(width: 1, height: 18, color: const Color(0xFFE2E8F0)),
-                  _ZoomIconButton(
-                    icon: Icons.add_rounded,
-                    tooltip: l10n.zoomIn,
-                    enabled: canZoomIn,
-                    onTap: onZoomIn,
-                  ),
-                ],
-              ),
+            _ZoomIconButton(
+              icon: Icons.remove_rounded,
+              tooltip: l10n.zoomOut,
+              enabled: canZoomOut,
+              onTap: onZoomOut,
             ),
-            const SizedBox(width: 6),
-            Material(
-              color: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-                side: const BorderSide(color: Color(0xFFD6E5DD)),
-              ),
-              elevation: 1,
-              shadowColor: const Color(0x18064E46),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: onFitAll,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 7,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.fit_screen_rounded,
-                        size: 16,
-                        color: Brand.navy,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        l10n.fitAll,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: Brand.navy,
-                        ),
-                      ),
-                    ],
-                  ),
+            Container(width: 1, height: 18, color: const Color(0xFFE2E8F0)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 7),
+              child: Text(
+                '$percent%',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: Brand.navy,
+                  fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
+            ),
+            Container(width: 1, height: 18, color: const Color(0xFFE2E8F0)),
+            _ZoomIconButton(
+              icon: Icons.add_rounded,
+              tooltip: l10n.zoomIn,
+              enabled: canZoomIn,
+              onTap: onZoomIn,
             ),
           ],
         ),
@@ -1649,7 +1847,7 @@ class _ZoomIconButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         onTap: enabled ? onTap : null,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 6),
           child: Icon(
             icon,
             size: 17,
@@ -1661,109 +1859,346 @@ class _ZoomIconButton extends StatelessWidget {
   }
 }
 
-class _FloatingControlPill extends StatelessWidget {
-  const _FloatingControlPill({
-    required this.icon,
-    required this.iconColor,
+class _ViewAndToolsDropdown extends StatelessWidget {
+  const _ViewAndToolsDropdown({
     required this.label,
-    required this.tooltip,
-    required this.onTap,
-    this.badgeCount = 0,
-    this.active = false,
+    required this.centerOnMeLabel,
+    required this.layoutLabel,
+    required this.filtersLabel,
+    required this.fitAllLabel,
+    required this.aliveLabel,
+    required this.deceasedLabel,
+    required this.showCenterOnMe,
+    required this.canFitAll,
+    required this.aliveSelected,
+    required this.deceasedSelected,
+    required this.badgeCount,
+    required this.isOpen,
+    required this.onOpened,
+    required this.onCanceled,
+    required this.onSelected,
   });
 
-  final IconData icon;
-  final Color iconColor;
   final String label;
-  final String tooltip;
-  final VoidCallback onTap;
+  final String centerOnMeLabel;
+  final String layoutLabel;
+  final String filtersLabel;
+  final String fitAllLabel;
+  final String aliveLabel;
+  final String deceasedLabel;
+  final bool showCenterOnMe;
+  final bool canFitAll;
+  final bool aliveSelected;
+  final bool deceasedSelected;
   final int badgeCount;
-  final bool active;
+  final bool isOpen;
+  final VoidCallback onOpened;
+  final VoidCallback onCanceled;
+  final ValueChanged<_ViewToolAction> onSelected;
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = active
-        ? Brand.tealDeep
-        : Colors.white.withValues(alpha: 0.96);
-    final fgColor = active ? Colors.white : Brand.navy;
-    final effectiveIconColor = active ? Colors.white : iconColor;
-
+    final activeBorder = isOpen || badgeCount > 0;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.1,
-      child: Tooltip(
-        message: tooltip,
-        child: Material(
-          color: bgColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(
-              color: active
-                  ? Brand.emerald
-                  : (badgeCount > 0 ? Brand.emerald : const Color(0xFFD6E5DD)),
-              width: (active || badgeCount > 0) ? 1.4 : 1,
-            ),
+      child: Theme(
+        data: Theme.of(context).copyWith(
+          dividerTheme: const DividerThemeData(
+            color: Color(0xFFE5EFEA),
+            thickness: 1,
+            space: 1,
           ),
-          elevation: 3,
-          shadowColor: const Color(0x22064E46),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 64, maxWidth: 74),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  alignment: Alignment.center,
-                  children: [
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(icon, size: 20, color: effectiveIconColor),
-                        const SizedBox(height: 3),
-                        Text(
-                          label,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: fgColor,
-                            height: 1.1,
-                          ),
-                        ),
-                      ],
+        ),
+        child: PopupMenuButton<_ViewToolAction>(
+          tooltip: label,
+          enabled: true,
+          position: PopupMenuPosition.under,
+          offset: const Offset(0, 6),
+          constraints: const BoxConstraints(minWidth: 202, maxWidth: 242),
+          color: Colors.white,
+          surfaceTintColor: Colors.white,
+          elevation: 8,
+          shadowColor: const Color(0x2E064E46),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: Color(0xFFD6E5DD), width: 1),
+          ),
+          onOpened: onOpened,
+          onCanceled: onCanceled,
+          onSelected: onSelected,
+          itemBuilder: (_) => [
+            if (showCenterOnMe) ...[
+              PopupMenuItem<_ViewToolAction>(
+                value: _ViewToolAction.centerOnMe,
+                height: 42,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: _ViewToolMenuRow(
+                  icon: const Icon(
+                    Icons.my_location_rounded,
+                    size: 19,
+                    color: Brand.tealDeep,
+                  ),
+                  label: centerOnMeLabel,
+                ),
+              ),
+              const PopupMenuDivider(height: 1),
+            ],
+            PopupMenuItem<_ViewToolAction>(
+              value: _ViewToolAction.layout,
+              height: 42,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: _ViewToolMenuRow(
+                icon: const Icon(
+                  Icons.dashboard_outlined,
+                  size: 19,
+                  color: Brand.tealDeep,
+                ),
+                label: layoutLabel,
+              ),
+            ),
+            const PopupMenuDivider(height: 1),
+            PopupMenuItem<_ViewToolAction>(
+              value: _ViewToolAction.filters,
+              height: 42,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: _ViewToolMenuRow(
+                icon: const Icon(
+                  Icons.tune_rounded,
+                  size: 19,
+                  color: Brand.tealDeep,
+                ),
+                label: filtersLabel,
+                badgeCount: badgeCount,
+              ),
+            ),
+            const PopupMenuDivider(height: 1),
+            PopupMenuItem<_ViewToolAction>(
+              value: _ViewToolAction.fitAll,
+              enabled: canFitAll,
+              height: 42,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: _ViewToolMenuRow(
+                icon: Icon(
+                  Icons.fit_screen_outlined,
+                  size: 19,
+                  color: canFitAll ? Brand.tealDeep : Brand.slate300,
+                ),
+                label: fitAllLabel,
+                textColor: canFitAll ? Brand.navy : Brand.slate500,
+              ),
+            ),
+            const PopupMenuDivider(height: 6),
+            PopupMenuItem<_ViewToolAction>(
+              value: _ViewToolAction.alive,
+              height: 44,
+              padding: const EdgeInsets.fromLTRB(10, 3, 10, 3),
+              child: _ViewToolStatusPillRow(
+                icon: const Icon(
+                  Icons.monitor_heart_outlined,
+                  size: 18,
+                  color: Brand.tealDeep,
+                ),
+                label: aliveLabel,
+                backgroundColor: Brand.mintSoft,
+                borderColor: aliveSelected
+                    ? Brand.emerald
+                    : const Color(0xFFD5EBE0),
+                selected: aliveSelected,
+                checkColor: Brand.emeraldDark,
+              ),
+            ),
+            PopupMenuItem<_ViewToolAction>(
+              value: _ViewToolAction.deceased,
+              height: 44,
+              padding: const EdgeInsets.fromLTRB(10, 3, 10, 5),
+              child: _ViewToolStatusPillRow(
+                icon: const MemorialRibbonIcon(
+                  size: 17,
+                  color: Color(0xFF334155),
+                ),
+                label: deceasedLabel,
+                backgroundColor: const Color(0xFFEEF1F3),
+                borderColor: deceasedSelected
+                    ? const Color(0xFF475569)
+                    : const Color(0xFFDDE3E7),
+                selected: deceasedSelected,
+                checkColor: const Color(0xFF334155),
+              ),
+            ),
+          ],
+          child: Material(
+            color: Colors.white,
+            shape: StadiumBorder(
+              side: BorderSide(
+                color: activeBorder ? Brand.emerald : Brand.emeraldDark,
+                width: activeBorder ? 1.55 : 1.35,
+              ),
+            ),
+            elevation: 2,
+            shadowColor: const Color(0x1C064E46),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6.5),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.layers_outlined,
+                    size: 17,
+                    color: Brand.tealDeep,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Brand.navy,
                     ),
-                    if (badgeCount > 0)
-                      Positioned(
-                        top: -4,
-                        right: -2,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Brand.emerald,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            '$badgeCount',
-                            style: const TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
+                  ),
+                  if (badgeCount > 0) ...[
+                    const SizedBox(width: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Brand.emerald,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '$badgeCount',
+                        style: const TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          height: 1.05,
                         ),
                       ),
+                    ),
                   ],
-                ),
+                  const SizedBox(width: 3),
+                  AnimatedRotation(
+                    turns: isOpen ? 0.5 : 0.0,
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    child: const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 17,
+                      color: Brand.tealDeep,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ViewToolMenuRow extends StatelessWidget {
+  const _ViewToolMenuRow({
+    required this.icon,
+    required this.label,
+    this.textColor = Brand.navy,
+    this.badgeCount = 0,
+  });
+
+  final Widget icon;
+  final String label;
+  final Color textColor;
+  final int badgeCount;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        icon,
+        const SizedBox(width: 11),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: textColor,
+            ),
+          ),
+        ),
+        if (badgeCount > 0)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
+            decoration: BoxDecoration(
+              color: Brand.emerald,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              '$badgeCount',
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ViewToolStatusPillRow extends StatelessWidget {
+  const _ViewToolStatusPillRow({
+    required this.icon,
+    required this.label,
+    required this.backgroundColor,
+    required this.borderColor,
+    required this.selected,
+    required this.checkColor,
+  });
+
+  final Widget icon;
+  final String label;
+  final Color backgroundColor;
+  final Color borderColor;
+  final bool selected;
+  final Color checkColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: borderColor,
+          width: selected ? 1.4 : 0.9,
+        ),
+      ),
+      child: Row(
+        children: [
+          icon,
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: Brand.navy,
+              ),
+            ),
+          ),
+          if (selected) Icon(Icons.check_rounded, size: 17, color: checkColor),
+        ],
       ),
     );
   }
@@ -1835,6 +2270,7 @@ class _GenerationBanner extends StatelessWidget {
     required this.memberCount,
     required this.topY,
     required this.canvasWidth,
+    this.centerX,
     this.compact = false,
   });
 
@@ -1842,6 +2278,7 @@ class _GenerationBanner extends StatelessWidget {
   final int memberCount;
   final double topY;
   final double canvasWidth;
+  final double? centerX;
   final bool compact;
 
   @override
@@ -1850,17 +2287,20 @@ class _GenerationBanner extends StatelessWidget {
     final genText = generation == null
         ? l10n.unlinkedMembers
         : l10n.generationN(generation!);
+    final bannerW = math.max(
+      240.0,
+      math.min(canvasWidth - 24, compact ? 360.0 : 430.0),
+    );
+    final resolvedCenter = centerX ?? (canvasWidth / 2);
+    final double leftPos = (resolvedCenter - bannerW / 2)
+        .clamp(8.0, math.max(8.0, canvasWidth - bannerW - 8.0))
+        .toDouble();
     return Positioned(
-      left: 0,
-      right: 0,
+      left: leftPos,
       top: topY,
-      child: Center(
-        child: SizedBox(
-          width: math.max(
-            240.0,
-            math.min(canvasWidth - 24, compact ? 360 : 430),
-          ),
-          child: Row(
+      child: SizedBox(
+        width: bannerW,
+        child: Row(
             children: [
               Expanded(
                 child: Container(
@@ -1930,7 +2370,6 @@ class _GenerationBanner extends StatelessWidget {
             ],
           ),
         ),
-      ),
     );
   }
 }
@@ -2069,11 +2508,38 @@ class _TreeMemberCard extends StatelessWidget {
 
     final birthYear = person.dateOfBirth?.year;
     final deathYear = person.deathDate?.year;
-    final yearText = birthYear != null
-        ? (deathYear != null ? '$birthYear–$deathYear' : '$birthYear')
-        : (deathYear != null ? '?–$deathYear' : '');
-    final placeRaw = person.birthplace.split(',').first.trim();
-    final placeText = placeRaw.isEmpty ? '' : capitalizeWords(placeRaw);
+    final yearText = person.isDeceased
+        ? (birthYear != null || deathYear != null
+              ? '${birthYear ?? '?'} – ${deathYear ?? '?'}'
+              : '')
+        : (birthYear != null ? '$birthYear' : '');
+
+    final addressRaw = person.currentAddress.trim();
+    final currentPlaceRaw = person.currentPlace.trim();
+    final birthplaceRaw = person.birthplace.trim();
+    final String locationText;
+    final bool isLivingAddress;
+    if (person.isAlive) {
+      if (addressRaw.isNotEmpty) {
+        locationText = capitalizeWords(addressRaw);
+        isLivingAddress = true;
+      } else if (currentPlaceRaw.isNotEmpty) {
+        locationText = capitalizeWords(currentPlaceRaw);
+        isLivingAddress = true;
+      } else if (birthplaceRaw.isNotEmpty) {
+        locationText = capitalizeWords(birthplaceRaw.split(',').first.trim());
+        isLivingAddress = false;
+      } else {
+        locationText = '';
+        isLivingAddress = false;
+      }
+    } else {
+      locationText = birthplaceRaw.isEmpty
+          ? ''
+          : capitalizeWords(birthplaceRaw.split(',').first.trim());
+      isLivingAddress = false;
+    }
+
     final relText = isSelfCard
         ? l10n.selfRelationLabel
         : relationLabel(person, l10n);
@@ -2115,9 +2581,9 @@ class _TreeMemberCard extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 compact ? 7 : 10,
-                compact ? 6 : 9,
+                compact ? 5 : 8,
                 compact ? 7 : 10,
-                compact ? 6 : 9,
+                compact ? 5 : 8,
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -2177,39 +2643,52 @@ class _TreeMemberCard extends StatelessWidget {
                             ],
                           ],
                         ),
-                        SizedBox(height: compact ? 3 : 5),
-                        Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: compact ? 6 : 8,
-                            vertical: compact ? 1.5 : 2.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Brand.goldSoft.withValues(alpha: 0.72),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: Brand.goldBorder.withValues(alpha: 0.7),
-                              width: 0.8,
+                        SizedBox(height: compact ? 2.5 : 4),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: compact ? 5.5 : 7,
+                                  vertical: compact ? 1.5 : 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Brand.goldSoft.withValues(alpha: 0.72),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: Brand.goldBorder.withValues(
+                                      alpha: 0.7,
+                                    ),
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: Text(
+                                  relText,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: compact ? 8.8 : 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: Brand.amberDark,
+                                    height: 1.15,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                          child: Text(
-                            relText,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: compact ? 9 : 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: Brand.amberDark,
-                              height: 1.15,
+                            SizedBox(width: compact ? 3 : 5),
+                            LifeStatusBadge(
+                              isAlive: person.isAlive,
+                              compact: true,
                             ),
-                          ),
+                          ],
                         ),
-                        SizedBox(height: compact ? 3.5 : 6),
+                        SizedBox(height: compact ? 2.5 : 4),
                         Row(
                           children: [
                             Container(
                               padding: EdgeInsets.symmetric(
-                                horizontal: compact ? 5.5 : 7,
-                                vertical: compact ? 1.5 : 2,
+                                horizontal: compact ? 5 : 6.5,
+                                vertical: compact ? 1.2 : 1.8,
                               ),
                               decoration: BoxDecoration(
                                 color: Brand.softGreen,
@@ -2224,74 +2703,65 @@ class _TreeMemberCard extends StatelessWidget {
                                     ? l10n.unlinked
                                     : l10n.genShort(person.generation!),
                                 style: TextStyle(
-                                  fontSize: compact ? 8.5 : 9.5,
+                                  fontSize: compact ? 8.2 : 9.2,
                                   fontWeight: FontWeight.w700,
                                   color: Brand.emeraldDeep,
                                 ),
                               ),
                             ),
-                            if (yearText.isNotEmpty ||
-                                (!compact && placeText.isNotEmpty)) ...[
+                            if (yearText.isNotEmpty) ...[
                               SizedBox(width: compact ? 4 : 5),
-                              Expanded(
-                                child: Text.rich(
-                                  TextSpan(
-                                    children: [
-                                      if (yearText.isNotEmpty) ...[
-                                        WidgetSpan(
-                                          alignment: PlaceholderAlignment.middle,
-                                          child: Padding(
-                                            padding: const EdgeInsets.only(right: 2),
-                                            child: Icon(
-                                              Icons.calendar_today_rounded,
-                                              size: compact ? 9 : 10.5,
-                                              color: Brand.goldText,
-                                            ),
-                                          ),
-                                        ),
-                                        TextSpan(
-                                          text: yearText,
-                                          style: TextStyle(
-                                            fontSize: compact ? 8.8 : 10,
-                                            fontWeight: FontWeight.w600,
-                                            color: Brand.navy,
-                                          ),
-                                        ),
-                                      ],
-                                      if (!compact &&
-                                          yearText.isNotEmpty &&
-                                          placeText.isNotEmpty)
-                                        const TextSpan(text: '  '),
-                                      if (!compact && placeText.isNotEmpty) ...[
-                                        const WidgetSpan(
-                                          alignment: PlaceholderAlignment.middle,
-                                          child: Padding(
-                                            padding: EdgeInsets.only(right: 1.5),
-                                            child: Icon(
-                                              Icons.location_on_rounded,
-                                              size: 11,
-                                              color: Brand.rose,
-                                            ),
-                                          ),
-                                        ),
-                                        TextSpan(
-                                          text: placeText,
-                                          style: const TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w500,
-                                            color: Brand.slate600,
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
+                              Icon(
+                                Icons.calendar_today_rounded,
+                                size: compact ? 9 : 10,
+                                color: Brand.goldText,
+                              ),
+                              const SizedBox(width: 2),
+                              Flexible(
+                                child: Text(
+                                  yearText,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: compact ? 8.6 : 9.8,
+                                    fontWeight: FontWeight.w600,
+                                    color: Brand.navy,
+                                  ),
                                 ),
                               ),
                             ],
                           ],
                         ),
+                        if (!compact && locationText.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Row(
+                            children: [
+                              Icon(
+                                isLivingAddress
+                                    ? Icons.home_outlined
+                                    : Icons.location_on_rounded,
+                                size: 11,
+                                color: isLivingAddress
+                                    ? Brand.emeraldDark
+                                    : Brand.rose,
+                              ),
+                              const SizedBox(width: 2.5),
+                              Expanded(
+                                child: Text(
+                                  locationText,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 9.8,
+                                    fontWeight: FontWeight.w500,
+                                    color: Brand.slate600,
+                                    height: 1.1,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -2335,11 +2805,19 @@ class _GenerationMemberCard extends StatelessWidget {
 
     final birthYear = person.dateOfBirth?.year;
     final deathYear = person.deathDate?.year;
-    final yearText = birthYear != null
-        ? (deathYear != null ? '$birthYear–$deathYear' : '$birthYear')
-        : (deathYear != null ? '?–$deathYear' : '');
-    final placeRaw = person.birthplace.split(',').first.trim();
-    final placeText = placeRaw.isEmpty ? '' : capitalizeWords(placeRaw);
+    final yearText = person.isDeceased
+        ? (birthYear != null || deathYear != null
+              ? '${birthYear ?? '?'}–${deathYear ?? '?'}'
+              : '')
+        : (birthYear != null ? '$birthYear' : '');
+    final rawLocation = person.isAlive
+        ? (person.currentAddress.trim().isNotEmpty
+              ? person.currentAddress.trim()
+              : (person.currentPlace.trim().isNotEmpty
+                    ? person.currentPlace.trim()
+                    : person.birthplace.split(',').first.trim()))
+        : person.birthplace.split(',').first.trim();
+    final placeText = rawLocation.isEmpty ? '' : capitalizeWords(rawLocation);
     final relText = isSelfCard
         ? l10n.selfRelationLabel
         : relationLabel(person, l10n);
@@ -2465,7 +2943,9 @@ class _GenerationMemberCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 5),
+                  const SizedBox(height: 3.5),
+                  LifeStatusBadge(isAlive: person.isAlive, compact: true),
+                  const SizedBox(height: 4),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Row(

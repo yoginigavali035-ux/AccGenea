@@ -843,29 +843,161 @@ List<(int?, List<Person>)> groupByGeneration(Iterable<Person> people) {
   return [for (final key in keys) (key, groups[key]!)];
 }
 
-/// Tappable date input with a clear button.
+/// Memorial ribbon icon paired with the Deceased status badge.
+class MemorialRibbonIcon extends StatelessWidget {
+  const MemorialRibbonIcon({
+    super.key,
+    this.size = 13,
+    this.color = Colors.white,
+  });
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _MemorialRibbonPainter(color),
+    );
+  }
+}
+
+class _MemorialRibbonPainter extends CustomPainter {
+  const _MemorialRibbonPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(1.5, w * 0.14)
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final path = Path()
+      ..moveTo(w * 0.24, h * 0.90)
+      ..lineTo(w * 0.68, h * 0.36)
+      ..cubicTo(w * 0.78, h * 0.20, w * 0.68, h * 0.08, w * 0.50, h * 0.08)
+      ..cubicTo(w * 0.32, h * 0.08, w * 0.22, h * 0.20, w * 0.32, h * 0.36)
+      ..lineTo(w * 0.76, h * 0.90);
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _MemorialRibbonPainter old) => old.color != color;
+}
+
+/// Accessible life-status pill showing both an icon and text label (Alive / Deceased).
+class LifeStatusBadge extends StatelessWidget {
+  const LifeStatusBadge({
+    super.key,
+    required this.isAlive,
+    this.compact = false,
+    this.light = false,
+  });
+
+  final bool isAlive;
+  final bool compact;
+  final bool light;
+
+  static const _deceasedBg = Color(0xFF5C6770);
+  static const _deceasedLightBg = Color(0xFFECEFF1);
+  static const _deceasedLightFg = Color(0xFF374151);
+  static const _deceasedLightBorder = Color(0xFFCBD5E1);
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final label = isAlive ? l10n.aliveLabel : l10n.deceasedLabel;
+    final bg = isAlive
+        ? (light ? Brand.softGreen : Brand.emerald)
+        : (light ? _deceasedLightBg : _deceasedBg);
+    final fg = isAlive
+        ? (light ? Brand.emeraldDeep : Colors.white)
+        : (light ? _deceasedLightFg : Colors.white);
+    final borderColor = isAlive
+        ? (light ? Brand.mintBorder : Brand.emeraldDark)
+        : (light ? _deceasedLightBorder : const Color(0xFF475569));
+
+    return Semantics(
+      label: '${l10n.lifeStatusLabel}: $label',
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 6.5 : 9,
+          vertical: compact ? 2 : 3.5,
+        ),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: borderColor, width: 0.9),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isAlive)
+              Icon(
+                Icons.monitor_heart_outlined,
+                size: compact ? 10.5 : 13,
+                color: light ? Brand.emerald : Colors.white,
+              )
+            else
+              MemorialRibbonIcon(size: compact ? 10.5 : 13, color: fg),
+            SizedBox(width: compact ? 3 : 4.5),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: compact ? 9.2 : 11,
+                  fontWeight: FontWeight.w800,
+                  color: fg,
+                  height: 1.1,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tappable date input with a clear button and optional [FormField] validation.
 class DateField extends StatelessWidget {
   const DateField({
     super.key,
     required this.label,
     required this.value,
     required this.onChanged,
+    this.validator,
+    this.maxDate,
   });
 
   final String label;
   final DateTime? value;
   final ValueChanged<DateTime?> onChanged;
+  final FormFieldValidator<DateTime>? validator;
+  final DateTime? maxDate;
 
-  Future<void> _pick(BuildContext context) async {
+  Future<void> _pick(
+    BuildContext context,
+    FormFieldState<DateTime>? fieldState,
+  ) async {
     final today = DateUtils.dateOnly(DateTime.now());
     final current = value;
     var first = DateTime(1500);
-    var last = DateTime(today.year + 10, 12, 31);
+    var last = maxDate ?? DateTime(today.year + 10, 12, 31);
     if (current != null && current.isBefore(first)) first = current;
     if (current != null && current.isAfter(last)) last = current;
+    final initial = current ?? (today.isAfter(last) ? last : today);
     final picked = await showDatePicker(
       context: context,
-      initialDate: current ?? today,
+      initialDate: initial,
       firstDate: first,
       lastDate: last,
       initialDatePickerMode: current == null
@@ -873,27 +1005,43 @@ class DateField extends StatelessWidget {
           : DatePickerMode.day,
       helpText: label,
     );
-    if (picked != null) onChanged(picked);
+    if (picked != null) {
+      fieldState?.didChange(picked);
+      onChanged(picked);
+    }
   }
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: () => _pick(context),
-    child: InputDecorator(
-      isEmpty: value == null,
-      decoration: InputDecoration(
-        labelText: label,
-        suffixIcon: value == null
-            ? const Icon(Icons.calendar_today, size: 18)
-            : IconButton(
-                tooltip: AppLocalizations.of(context).clearField(label),
-                icon: const Icon(Icons.clear, size: 18),
-                onPressed: () => onChanged(null),
-              ),
+  Widget build(BuildContext context) {
+    Widget buildDecorator([FormFieldState<DateTime>? fieldState]) => InkWell(
+      onTap: () => _pick(context, fieldState),
+      child: InputDecorator(
+        isEmpty: value == null,
+        decoration: InputDecoration(
+          labelText: label,
+          errorText: fieldState?.errorText,
+          suffixIcon: value == null
+              ? const Icon(Icons.calendar_today, size: 18)
+              : IconButton(
+                  tooltip: AppLocalizations.of(context).clearField(label),
+                  icon: const Icon(Icons.clear, size: 18),
+                  onPressed: () {
+                    fieldState?.didChange(null);
+                    onChanged(null);
+                  },
+                ),
+        ),
+        child: value == null ? null : Text(formatDateOnly(value)!),
       ),
-      child: value == null ? null : Text(formatDateOnly(value)!),
-    ),
-  );
+    );
+
+    if (validator == null) return buildDecorator();
+    return FormField<DateTime>(
+      initialValue: value,
+      validator: (_) => validator!(value),
+      builder: buildDecorator,
+    );
+  }
 }
 
 /// Test seam for verifying `tel:` URI launches in widget tests.
@@ -930,6 +1078,7 @@ class ProfileInfoEntry {
     required this.label,
     required this.value,
     this.isMuted = false,
+    this.valueWidget,
     this.trailingAction,
   });
 
@@ -937,6 +1086,7 @@ class ProfileInfoEntry {
   final String label;
   final String value;
   final bool isMuted;
+  final Widget? valueWidget;
   final Widget? trailingAction;
 }
 
@@ -978,17 +1128,34 @@ List<ProfileInfoEntry> buildProfileInfoEntries(
       (Icons.translate_rounded, l10n.originalNameLabel, person.displayName),
     (Icons.email_outlined, l10n.emailLabel, blankToNull(person.email)),
     (Icons.favorite_border_rounded, l10n.marriageDate, displayDate(person.marriageDate)),
-    (Icons.event_note_outlined, l10n.deathDate, displayDate(person.deathDate)),
     (Icons.location_city_outlined, l10n.currentPlace, blankToNull(person.currentPlace)),
     (Icons.badge_outlined, l10n.maidenName, blankToNull(person.maidenName)),
     (Icons.holiday_village_outlined, l10n.parentsVillage, blankToNull(person.parentsVillage)),
     (Icons.notes_rounded, l10n.notes, blankToNull(person.notes)),
   ];
 
+  final ageYears = person.ageYears();
+  final deathText = displayDate(person.deathDate);
+
   return [
     for (final (icon, label, val) in optionalExtras)
       if (label == l10n.originalNameLabel && val != null)
         ProfileInfoEntry(icon: icon, label: label, value: val),
+    ProfileInfoEntry(
+      icon: person.isAlive
+          ? Icons.favorite_outline_rounded
+          : Icons.event_note_outlined,
+      label: l10n.lifeStatusLabel,
+      value: person.isAlive ? l10n.aliveLabel : l10n.deceasedLabel,
+      valueWidget: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: LifeStatusBadge(isAlive: person.isAlive, light: true),
+        ),
+      ),
+    ),
     ProfileInfoEntry(
       icon: switch (person.gender) {
         Gender.male => Icons.male_rounded,
@@ -1003,6 +1170,19 @@ List<ProfileInfoEntry> buildProfileInfoEntries(
       label: l10n.dateOfBirth,
       value: dobText ?? l10n.unknown,
     ),
+    if (ageYears != null)
+      ProfileInfoEntry(
+        icon: Icons.cake_outlined,
+        label: person.isAlive ? l10n.ageLabel : l10n.ageAtDeathLabel,
+        value: l10n.yearsCount(ageYears),
+      ),
+    if (person.isDeceased || deathText != null)
+      ProfileInfoEntry(
+        icon: Icons.event_note_outlined,
+        label: l10n.deathDate,
+        value: deathText ?? l10n.unknown,
+        isMuted: deathText == null,
+      ),
     ProfileInfoEntry(
       icon: Icons.location_on_outlined,
       label: l10n.birthplace,
@@ -1026,42 +1206,50 @@ List<ProfileInfoEntry> buildProfileInfoEntries(
       value: kul ?? l10n.notProvided,
       isMuted: kul == null,
     ),
-    ProfileInfoEntry(
-      icon: Icons.phone_outlined,
-      label: l10n.contactNumber,
-      value: phone ?? l10n.notProvided,
-      isMuted: phone == null,
-      trailingAction: phone == null
-          ? null
-          : Tooltip(
-              message: l10n.callPersonTooltip,
-              child: Material(
-                color: Brand.emeraldLight,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: const BorderSide(color: Brand.mintBorder),
-                ),
-                child: InkWell(
-                  onTap: () => launchPhoneDialer(context, phone),
-                  borderRadius: BorderRadius.circular(10),
-                  child: const Padding(
-                    padding: EdgeInsets.all(7),
-                    child: Icon(
-                      Icons.phone_in_talk_rounded,
-                      size: 17,
-                      color: Brand.emeraldDark,
+    if (person.isAlive || phone != null)
+      ProfileInfoEntry(
+        icon: Icons.phone_outlined,
+        label: l10n.contactNumber,
+        value: phone ?? l10n.notProvided,
+        isMuted: phone == null,
+        trailingAction: phone == null
+            ? null
+            : Tooltip(
+                message: l10n.callPersonTooltip,
+                child: Material(
+                  color: Brand.emeraldLight,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: const BorderSide(color: Brand.mintBorder),
+                  ),
+                  child: InkWell(
+                    onTap: () => launchPhoneDialer(context, phone),
+                    borderRadius: BorderRadius.circular(10),
+                    child: const Padding(
+                      padding: EdgeInsets.all(7),
+                      child: Icon(
+                        Icons.phone_in_talk_rounded,
+                        size: 17,
+                        color: Brand.emeraldDark,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-    ),
-    ProfileInfoEntry(
-      icon: Icons.home_outlined,
-      label: l10n.currentAddress,
-      value: address ?? l10n.notProvided,
-      isMuted: address == null,
-    ),
+      ),
+    if (person.isAlive)
+      ProfileInfoEntry(
+        icon: Icons.home_outlined,
+        label: l10n.currentAddress,
+        value: address ?? l10n.notProvided,
+        isMuted: address == null,
+      )
+    else if (address != null)
+      ProfileInfoEntry(
+        icon: Icons.home_outlined,
+        label: l10n.lastKnownAddressLabel,
+        value: address,
+      ),
     for (final (icon, label, val) in optionalExtras)
       if (label != l10n.originalNameLabel && val != null)
         ProfileInfoEntry(icon: icon, label: label, value: val),
@@ -1114,16 +1302,17 @@ class ProfileInfoList extends StatelessWidget {
                   ),
                 ),
                 Expanded(
-                  child: Text(
-                    entry.value,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight:
-                          entry.isMuted ? FontWeight.w500 : FontWeight.w600,
-                      color: entry.isMuted ? Brand.slate500 : Brand.navy,
-                      height: 1.35,
-                    ),
-                  ),
+                  child: entry.valueWidget ??
+                      Text(
+                        entry.value,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight:
+                              entry.isMuted ? FontWeight.w500 : FontWeight.w600,
+                          color: entry.isMuted ? Brand.slate500 : Brand.navy,
+                          height: 1.35,
+                        ),
+                      ),
                 ),
                 if (entry.trailingAction != null) ...[
                   const SizedBox(width: 8),

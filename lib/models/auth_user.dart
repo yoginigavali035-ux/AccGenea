@@ -30,11 +30,16 @@ class AuthUser {
     ].join(' ').trim();
     final rawRole = (json['role'] as String? ?? 'user').trim().toLowerCase();
 
+    final id = parseId(json['id'] ?? json['_id']);
+    if (id.isEmpty) {
+      throw const FormatException('Missing user identifier.');
+    }
+
     return AuthUser(
-      id: (json['id'] ?? json['_id']) as String,
-      email: json['email'] as String? ?? '',
-      treeId: json['treeId'] as String?,
-      rootPersonId: json['rootPersonId'] as String?,
+      id: id,
+      email: (json['email'] as String? ?? '').trim(),
+      treeId: parseOptionalId(json['treeId']),
+      rootPersonId: parseOptionalId(json['rootPersonId']),
       membershipStatus: MembershipStatus.parse(json['membershipStatus']),
       role: rawRole.isEmpty ? 'user' : rawRole,
       isBlocked: json['isBlocked'] as bool? ?? false,
@@ -69,5 +74,6 @@ class AuthUser {
   bool get isAdmin => role == 'admin';
 
   bool get hasTree =>
-      membershipStatus == MembershipStatus.approved && rootPersonId != null;
+      membershipStatus == MembershipStatus.approved &&
+      (rootPersonId != null || treeId != null);
 }

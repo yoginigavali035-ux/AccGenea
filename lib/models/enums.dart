@@ -7,6 +7,8 @@ enum MembershipStatus {
       values.asNameMap()[value] ?? none;
 }
 
+enum LifeStatus { alive, deceased }
+
 /// The backend stores an unspecified gender as an empty string.
 enum Gender {
   unspecified('', 'Unspecified'),

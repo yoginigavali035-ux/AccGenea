@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme.dart';
 import '../l10n/app_localizations.dart';
 import '../models/enums.dart';
 import '../models/family_tree.dart';
@@ -26,7 +27,10 @@ class PersonFormController {
       gender = person?.gender ?? Gender.unspecified,
       dateOfBirth = person?.dateOfBirth,
       marriageDate = person?.marriageDate,
-      deathDate = person?.deathDate;
+      deathDate = person?.deathDate,
+      isAlive = person?.isAlive ?? true,
+      allowLegacyMissingDeathDate =
+          person != null && !person.isAlive && person.deathDate == null;
 
   final TextEditingController name;
   final TextEditingController birthplace;
@@ -44,6 +48,27 @@ class PersonFormController {
   DateTime? dateOfBirth;
   DateTime? marriageDate;
   DateTime? deathDate;
+  bool isAlive;
+
+  /// Allows saving pre-existing deceased records that have no death date yet,
+  /// without silently altering saved fields when opened.
+  final bool allowLegacyMissingDeathDate;
+
+  String? validateDeathDate(DateTime? d, AppLocalizations l10n) {
+    if (isAlive) return null;
+    if (d == null) {
+      return allowLegacyMissingDeathDate ? null : l10n.deathDateRequiredError;
+    }
+    final today = DateUtils.dateOnly(DateTime.now());
+    final day = DateUtils.dateOnly(d);
+    if (day.isAfter(today)) {
+      return l10n.futureDeathDateError;
+    }
+    if (dateOfBirth != null && day.isBefore(DateUtils.dateOnly(dateOfBirth!))) {
+      return l10n.deathDateBeforeBirthError;
+    }
+    return null;
+  }
 
   PersonInput get value => PersonInput(
     name: name.text,
@@ -51,7 +76,8 @@ class PersonFormController {
     dateOfBirth: dateOfBirth,
     birthplace: birthplace.text,
     marriageDate: marriageDate,
-    deathDate: deathDate,
+    deathDate: isAlive ? null : deathDate,
+    isAlive: isAlive,
     currentPlace: currentPlace.text,
     contactNumber: contactNumber.text,
     email: email.text,
@@ -138,11 +164,25 @@ class _PersonFormFieldsState extends State<PersonFormFields> {
           validator: (v) => requiredName(v, l10n),
         ),
         GenderField(value: c.gender, onChanged: (v) => c.gender = v),
+        LifeStatusSelector(
+          isAlive: c.isAlive,
+          onChanged: (next) => setState(() => c.isAlive = next),
+        ),
         DateField(
           label: l10n.dateOfBirth,
           value: c.dateOfBirth,
           onChanged: (v) => setState(() => c.dateOfBirth = v),
         ),
+        if (!c.isAlive)
+          DateField(
+            label: c.allowLegacyMissingDeathDate
+                ? l10n.deathDate
+                : '${l10n.deathDate} *',
+            value: c.deathDate,
+            maxDate: DateUtils.dateOnly(DateTime.now()),
+            onChanged: (v) => setState(() => c.deathDate = v),
+            validator: (v) => c.validateDeathDate(v, l10n),
+          ),
         _text(c.birthplace, l10n.birthplace),
         NativeVillageField(
           controller: c.nativeVillage,
@@ -172,18 +212,14 @@ class _PersonFormFieldsState extends State<PersonFormFields> {
           value: c.marriageDate,
           onChanged: (v) => setState(() => c.marriageDate = v),
         ),
-        DateField(
-          label: l10n.deathDate,
-          value: c.deathDate,
-          onChanged: (v) => setState(() => c.deathDate = v),
-        ),
         _text(c.currentPlace, l10n.currentPlace),
-        TextFormField(
-          controller: c.contactNumber,
-          keyboardType: TextInputType.phone,
-          decoration: InputDecoration(labelText: l10n.contactNumber),
-          validator: (v) => validateContactNumber(v, l10n),
-        ),
+        if (c.isAlive || c.contactNumber.text.trim().isNotEmpty)
+          TextFormField(
+            controller: c.contactNumber,
+            keyboardType: TextInputType.phone,
+            decoration: InputDecoration(labelText: l10n.contactNumber),
+            validator: (v) => validateContactNumber(v, l10n),
+          ),
         TextFormField(
           controller: c.email,
           keyboardType: TextInputType.emailAddress,
@@ -195,7 +231,11 @@ class _PersonFormFieldsState extends State<PersonFormFields> {
           maxLines: 4,
           keyboardType: TextInputType.streetAddress,
           textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(labelText: l10n.currentAddress),
+          decoration: InputDecoration(
+            labelText: c.isAlive
+                ? l10n.currentAddress
+                : l10n.lastKnownAddressLabel,
+          ),
         ),
         _text(c.maidenName, l10n.maidenName),
         _text(c.parentsVillage, l10n.parentsVillage),
@@ -234,6 +274,148 @@ class GenderField extends StatelessWidget {
           DropdownMenuItem(value: g, child: Text(genderLabel(g, l10n))),
       ],
       onChanged: (v) => onChanged(v ?? Gender.unspecified),
+    );
+  }
+}
+
+/// Accessible two-option selector for Alive / Deceased in Add & Edit Member forms.
+class LifeStatusSelector extends StatelessWidget {
+  const LifeStatusSelector({
+    super.key,
+    required this.isAlive,
+    required this.onChanged,
+  });
+
+  final bool isAlive;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${l10n.lifeStatusLabel} *',
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: Brand.navy,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: _LifeStatusOptionCard(
+                label: l10n.aliveLabel,
+                selected: isAlive,
+                isAliveOption: true,
+                onTap: () => onChanged(true),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _LifeStatusOptionCard(
+                label: l10n.deceasedLabel,
+                selected: !isAlive,
+                isAliveOption: false,
+                onTap: () => onChanged(false),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _LifeStatusOptionCard extends StatelessWidget {
+  const _LifeStatusOptionCard({
+    required this.label,
+    required this.selected,
+    required this.isAliveOption,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final bool isAliveOption;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final activeColor =
+        isAliveOption ? Brand.emerald : const Color(0xFF475569);
+    final fill = selected
+        ? (isAliveOption ? Brand.softGreen : const Color(0xFFF1F5F9))
+        : Colors.white;
+    final border = selected ? activeColor : Brand.mintBorder;
+
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: label,
+      child: Material(
+        color: fill,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: border, width: selected ? 1.8 : 1.1),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    selected
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_off_rounded,
+                    size: 18,
+                    color: selected ? activeColor : Brand.slate500,
+                  ),
+                  const SizedBox(width: 6),
+                  if (isAliveOption)
+                    Icon(
+                      Icons.monitor_heart_outlined,
+                      size: 17,
+                      color: selected ? Brand.emeraldDark : Brand.slate600,
+                    )
+                  else
+                    MemorialRibbonIcon(
+                      size: 16,
+                      color: selected
+                          ? const Color(0xFF334155)
+                          : Brand.slate600,
+                    ),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: selected
+                            ? (isAliveOption
+                                  ? Brand.emeraldDeep
+                                  : const Color(0xFF1E293B))
+                            : Brand.navy,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

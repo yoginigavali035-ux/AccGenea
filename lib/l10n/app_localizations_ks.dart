@@ -1246,4 +1246,64 @@ class AppLocalizationsKs extends AppLocalizations {
 
   @override
   String get previewAndPrintButton => 'Preview & Print';
+
+  @override
+  String get continueAndSendOtp => 'Continue & Send OTP';
+
+  @override
+  String get lifeStatusLabel => 'Life Status';
+
+  @override
+  String get aliveLabel => 'Alive';
+
+  @override
+  String get deceasedLabel => 'Deceased';
+
+  @override
+  String aliveCount(int count) {
+    return 'Alive ($count)';
+  }
+
+  @override
+  String deceasedCount(int count) {
+    return 'Deceased ($count)';
+  }
+
+  @override
+  String get ageLabel => 'Age';
+
+  @override
+  String get ageAtDeathLabel => 'Age at death';
+
+  @override
+  String yearsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Years',
+      one: '1 Year',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get lastKnownAddressLabel => 'Last Known Address';
+
+  @override
+  String bornYearLabel(int year) {
+    return 'Born: $year';
+  }
+
+  @override
+  String get deathDateBeforeBirthError =>
+      'Death date cannot be earlier than birth date.';
+
+  @override
+  String get futureDeathDateError => 'Death date cannot be in the future.';
+
+  @override
+  String get deathDateRequiredError => 'Enter a date of death or select Alive.';
+
+  @override
+  String get viewAndTools => 'View & Tools';
 }

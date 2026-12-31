@@ -129,10 +129,12 @@ class _AdminMemberDetailsSheetState extends State<AdminMemberDetailsSheet> {
                                 bg: Colors.white.withValues(alpha: 0.16),
                                 fg: Colors.white,
                               ),
+                              LifeStatusBadge(
+                                isAlive: _person.isAlive,
+                                compact: true,
+                              ),
                               _SheetTag(
-                                label: _person.deathDate != null
-                                    ? l10n.died
-                                    : genderLabel(_person.gender, l10n),
+                                label: genderLabel(_person.gender, l10n),
                                 bg: Brand.goldBright,
                                 fg: Brand.tealDeep,
                               ),
@@ -199,17 +201,62 @@ class _AdminMemberDetailsSheetState extends State<AdminMemberDetailsSheet> {
                         l10n.genderHeading,
                         genderLabel(_person.gender, l10n),
                       ),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Icon(
+                              _person.isAlive
+                                  ? Icons.favorite_outline_rounded
+                                  : Icons.event_note_outlined,
+                              size: 16,
+                              color: Brand.emeraldDark,
+                            ),
+                            const SizedBox(width: 8),
+                            SizedBox(
+                              width: 112,
+                              child: Text(
+                                l10n.lifeStatusLabel,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Brand.slate500,
+                                ),
+                              ),
+                            ),
+                            LifeStatusBadge(
+                              isAlive: _person.isAlive,
+                              light: true,
+                            ),
+                          ],
+                        ),
+                      ),
                       if (dob != null)
                         _infoRow(
                           Icons.calendar_today_outlined,
                           l10n.dateOfBirth,
                           dob,
                         ),
+                      if (_person.ageYears() case final age?)
+                        _infoRow(
+                          Icons.cake_outlined,
+                          _person.isAlive
+                              ? l10n.ageLabel
+                              : l10n.ageAtDeathLabel,
+                          l10n.yearsCount(age),
+                        ),
                       if (death != null)
                         _infoRow(
                           Icons.event_note_outlined,
                           l10n.deathDate,
                           death,
+                        )
+                      else if (_person.isDeceased)
+                        _infoRow(
+                          Icons.event_note_outlined,
+                          l10n.deathDate,
+                          l10n.unknown,
                         ),
                       if (_person.birthplace.isNotEmpty)
                         _infoRow(
@@ -223,7 +270,8 @@ class _AdminMemberDetailsSheetState extends State<AdminMemberDetailsSheet> {
                           l10n.currentPlace,
                           _person.currentPlace,
                         ),
-                      if (_person.contactNumber.isNotEmpty)
+                      if ((_person.isAlive || _person.contactNumber.isNotEmpty) &&
+                          _person.contactNumber.isNotEmpty)
                         _infoRow(
                           Icons.phone_outlined,
                           l10n.contactNumber,
@@ -238,7 +286,9 @@ class _AdminMemberDetailsSheetState extends State<AdminMemberDetailsSheet> {
                       if (_person.currentAddress.isNotEmpty)
                         _infoRow(
                           Icons.home_outlined,
-                          l10n.currentAddress,
+                          _person.isAlive
+                              ? l10n.currentAddress
+                              : l10n.lastKnownAddressLabel,
                           _person.currentAddress,
                         ),
                       if (_person.maidenName.isNotEmpty)

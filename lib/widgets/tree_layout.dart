@@ -5,19 +5,19 @@ import '../models/person.dart';
 import '../state/tree_layout_controller.dart';
 
 /// Card footprint used by the Classic 2D Family Tree diagram.
-const nodeSize = Size(242, 116);
+const nodeSize = Size(248, 134);
 
 /// Card footprint used by the Horizontal Family Tree diagram.
-const horizontalNodeSize = Size(234, 112);
+const horizontalNodeSize = Size(240, 128);
 
 /// Card footprint used by the Radial Family Tree diagram.
-const radialNodeSize = Size(192, 92);
+const radialNodeSize = Size(196, 106);
 
 /// Card footprint used by the Compact Hierarchy diagram.
-const compactNodeSize = Size(176, 84);
+const compactNodeSize = Size(182, 98);
 
 /// Card footprint used by the Generation Card Tree diagram.
-const generationCardNodeSize = Size(204, 154);
+const generationCardNodeSize = Size(210, 174);
 
 /// Horizontal spacing between married spouses in Classic (hosts the gold heart).
 const spouseGap = 46.0;
@@ -32,25 +32,25 @@ const generationCardSpouseGap = 40.0;
 const horizontalSpouseGap = 42.0;
 
 /// Horizontal spacing between separate family units in the same generation.
-const _unitGap = 32.0;
+const _unitGap = 22.0;
 
 /// Vertical pitch between consecutive generation rows in Classic.
-const _rowHeight = 250.0;
+const _rowHeight = 226.0;
 
 /// Top padding above Generation 1 cards in Classic (hosts Gen 1 banner pill).
-const treeTopPadding = 66.0;
+const treeTopPadding = 56.0;
 
 /// Top padding above cards in Horizontal (hosts generation column headers).
-const horizontalTopPadding = 58.0;
+const horizontalTopPadding = 48.0;
 
 /// Horizontal pitch between consecutive generation columns in Horizontal.
-const horizontalColumnPitch = 368.0;
+const horizontalColumnPitch = 324.0;
 
 /// Top padding above Generation 1 cards in Compact.
-const compactTopPadding = 48.0;
+const compactTopPadding = 44.0;
 
 /// Top padding above Generation 1 cards in Generation Card Tree.
-const generationCardTopPadding = 74.0;
+const generationCardTopPadding = 60.0;
 
 class TreeRow {
   const TreeRow({
@@ -405,8 +405,8 @@ TreeLayout layoutTreeForMode(
       mode: TreeLayoutMode.compact,
       cardSize: compactNodeSize,
       spouseSpacing: compactSpouseGap,
-      unitSpacing: 18.0,
-      rowHeight: 166.0,
+      unitSpacing: 16.0,
+      rowHeight: 160.0,
       topPadding: compactTopPadding,
     ),
     TreeLayoutMode.generationCard => _layoutHierarchy(
@@ -414,8 +414,8 @@ TreeLayout layoutTreeForMode(
       mode: TreeLayoutMode.generationCard,
       cardSize: generationCardNodeSize,
       spouseSpacing: generationCardSpouseGap,
-      unitSpacing: 24.0,
-      rowHeight: 298.0,
+      unitSpacing: 20.0,
+      rowHeight: 274.0,
       topPadding: generationCardTopPadding,
     ),
     TreeLayoutMode.horizontal => _layoutHorizontal(graph),
@@ -605,7 +605,7 @@ TreeLayout _layoutHierarchy(
 TreeLayout _layoutHorizontal(FamilyGraph graph) {
   const cardSize = horizontalNodeSize;
   const spouseSpacing = horizontalSpouseGap;
-  const unitSpacing = 28.0;
+  const unitSpacing = 22.0;
 
   final keys = graph.sortedGenerationKeys;
   final units = [
@@ -846,7 +846,7 @@ TreeLayout _layoutRadial(FamilyGraph graph, {String? focusPersonId}) {
     }
 
     final prevR = ringRadii.isEmpty ? 0.0 : ringRadii.last;
-    final minStepR = r == 1 ? 225.0 : prevR + 195.0;
+    final minStepR = r == 1 ? 195.0 : prevR + 170.0;
     final circumferenceR = (members.length * arcPerNode) / (2 * math.pi);
     final ringR = math.max(minStepR, circumferenceR);
     ringRadii.add(ringR);
@@ -920,7 +920,7 @@ TreeLayout _layoutRadial(FamilyGraph graph, {String? focusPersonId}) {
     maxBottom = math.max(maxBottom, center.dy + cardSize.height / 2);
   }
 
-  const outerPad = 24.0;
+  const outerPad = 8.0;
   final shift = Offset(-minLeft + outerPad, -minTop + outerPad);
   final positions = <String, Offset>{
     for (final entry in placedCenters.entries)
@@ -1015,8 +1015,11 @@ void _runHierarchicalSweeps({
   required double spouseSpacing,
   required double unitSpacing,
 }) {
-  double? avgCoord(Iterable<String> ids) {
-    final vals = [for (final id in ids) ?coord[id]];
+  double? avgCenter(Iterable<String> ids) {
+    final vals = [
+      for (final id in ids)
+        if (coord[id] case final c?) c + cardSpan / 2,
+    ];
     if (vals.isEmpty) return null;
     return vals.reduce((a, b) => a + b) / vals.length;
   }
@@ -1029,16 +1032,20 @@ void _runHierarchicalSweeps({
       if (unit.length == 2) {
         final a = unit[0];
         final b = unit[1];
-        final aPos = avgCoord(anchors(a));
-        final bPos = avgCoord(anchors(b));
+        final aPos = avgCenter(anchors(a));
+        final bPos = avgCenter(anchors(b));
         var shouldSwap = false;
         if (aPos != null && bPos != null) {
           shouldSwap = aPos > bPos + 1;
         } else if (aPos == null && bPos != null) {
-          final unitCenter = (coord[a.id]! + coord[b.id]!) / 2;
+          final unitCenter =
+              ((coord[a.id]! + cardSpan / 2) + (coord[b.id]! + cardSpan / 2)) /
+              2;
           shouldSwap = bPos < unitCenter;
         } else if (aPos != null && bPos == null) {
-          final unitCenter = (coord[a.id]! + coord[b.id]!) / 2;
+          final unitCenter =
+              ((coord[a.id]! + cardSpan / 2) + (coord[b.id]! + cardSpan / 2)) /
+              2;
           shouldSwap = aPos > unitCenter;
         }
         if (shouldSwap) {
@@ -1051,8 +1058,8 @@ void _runHierarchicalSweeps({
             graph.spousesOf[a.id]?.length ?? 0,
           );
           if (degCmp != 0) return degCmp;
-          final aPos = avgCoord(anchors(a)) ?? coord[a.id] ?? 0;
-          final bPos = avgCoord(anchors(b)) ?? coord[b.id] ?? 0;
+          final aPos = avgCenter(anchors(a)) ?? (coord[a.id]! + cardSpan / 2);
+          final bPos = avgCenter(anchors(b)) ?? (coord[b.id]! + cardSpan / 2);
           return aPos.compareTo(bPos);
         });
         if (unit.length == 3 &&
@@ -1073,14 +1080,16 @@ void _runHierarchicalSweeps({
   ) {
     final pVals = [
       for (final p in unit)
-        for (final id in primary(p)) ?coord[id],
+        for (final id in primary(p))
+          if (coord[id] case final c?) c + cardSpan / 2,
     ];
     if (pVals.isNotEmpty) {
       return pVals.reduce((a, b) => a + b) / pVals.length;
     }
     final sVals = [
       for (final p in unit)
-        for (final id in secondary(p)) ?coord[id],
+        for (final id in secondary(p))
+          if (coord[id] case final c?) c + cardSpan / 2,
     ];
     if (sVals.isNotEmpty) {
       return sVals.reduce((a, b) => a + b) / sVals.length;
@@ -1100,7 +1109,7 @@ void _runHierarchicalSweeps({
           (
             unit,
             unitTargetCenter(unit, primary, secondary) ??
-                avgCoord([for (final p in unit) p.id])!,
+                avgCenter([for (final p in unit) p.id])!,
             i,
           ),
       ]..sort((a, b) {

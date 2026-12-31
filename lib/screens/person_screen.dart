@@ -218,6 +218,11 @@ class _PersonScreenState extends State<PersonScreen> {
                             generationLabel(person.generation, l10n),
                             style: text.bodySmall,
                           ),
+                          const SizedBox(height: 6),
+                          LifeStatusBadge(
+                            isAlive: person.isAlive,
+                            light: true,
+                          ),
                         ],
                       ),
                     ),

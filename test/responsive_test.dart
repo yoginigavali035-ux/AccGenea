@@ -157,13 +157,14 @@ void main() {
       expect(find.byType(NavigationRail), wide ? findsOneWidget : findsNothing);
       expect(find.byType(MobileTreeView), findsNothing);
 
-      // Redesigned tree zoom, Fit All, Center on Me, Layout, and Filter controls.
+      // Redesigned tree zoom and View & Tools dropdown controls.
       expect(find.byTooltip('Zoom in'), findsOneWidget);
       expect(find.byTooltip('Zoom out'), findsOneWidget);
-      expect(find.byTooltip('Center on Me'), findsOneWidget);
-      expect(find.text('Fit All'), findsOneWidget);
-      expect(find.byTooltip('Layout'), findsOneWidget);
-      expect(find.byTooltip('Filters'), findsOneWidget);
+      expect(find.text('View & Tools'), findsOneWidget);
+      expect(find.byTooltip('Center on Me'), findsNothing);
+      expect(find.byTooltip('Layout'), findsNothing);
+      expect(find.byTooltip('Filters'), findsNothing);
+      expect(find.text('Fit All'), findsNothing);
 
       // Member details animated bottom sheet (tap a visible Gen 1 card).
       await tap(
@@ -172,9 +173,19 @@ void main() {
       expect(find.text('Quick Add Relative'), findsOneWidget);
       await tap(find.byTooltip('Close'));
 
+      await tap(find.text('View & Tools'));
+      expect(find.text('Center on Me'), findsOneWidget);
+      expect(find.text('Layout'), findsOneWidget);
+      expect(find.text('Filters'), findsOneWidget);
+      expect(find.text('Fit All'), findsOneWidget);
+      expect(find.textContaining('Alive ('), findsOneWidget);
+      expect(find.textContaining('Deceased ('), findsOneWidget);
       if (!wide) {
-        await tap(find.byTooltip('Center on Me'));
+        await tap(find.text('Center on Me'));
         expect(find.textContaining('Aarav Sharma'), findsOneWidget);
+      } else {
+        await tester.tapAt(const Offset(10, 10));
+        await settle();
       }
 
       await tap(find.byTooltip('Join requests'));
@@ -306,7 +317,7 @@ void main() {
     );
     expect(find.text('Roots & Branches'), findsOneWidget);
     expect(find.text('Welcome Back'), findsOneWidget);
-    expect(find.text('Sign In'), findsOneWidget);
+    expect(find.text('Continue & Send OTP'), findsOneWidget);
     bool hasAsset(String path) => find
         .byWidgetPredicate((w) {
           if (w is! Image) return false;

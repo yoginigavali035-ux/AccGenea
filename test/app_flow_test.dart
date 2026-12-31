@@ -32,9 +32,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sign In'));
+    await tester.tap(find.text('Continue & Send OTP'));
     await tester.pump();
-    expect(find.text('Enter a valid email address.'), findsOneWidget);
+    expect(
+      find.text('Please enter a valid Email or WhatsApp number.'),
+      findsOneWidget,
+    );
     expect(find.text('Password is required.'), findsOneWidget);
 
     await tester.ensureVisible(find.text("Don't have an account? Create one"));
@@ -636,19 +639,18 @@ void main() {
     await app.waitFor(find.text('Welcome Back'));
     await app.enter('Email', 'claim-ui.$id@example.com');
     await app.enter('Password', 'wrong-one');
-    await app.tap(find.text('Sign In'));
-    await app.waitFor(find.text('Invalid email or password.'));
+    await app.tap(find.text('Continue & Send OTP'));
+    await app.waitFor(find.text('Invalid credentials or password.'));
     await app.enter('Password', 'secret-123');
-    await app.tap(find.text('Sign In'));
+    await app.tap(find.text('Continue & Send OTP'));
     await app.waitFor(find.text('2 Members'));
     app.close();
     closeClients();
   }, skip: testApiUrl.isEmpty);
 
   testWidgets(
-    'login normalizes email, handles wrong password, unverified email OTP verification, unset password diagnosis, Forgot Password reset, blocked account, and Sign in with OTP',
+    'login matches web OTP flow for email accounts: normalizes email, handles wrong/unset/blocked accounts, Forgot Password reset, and Verify OTP & Sign in',
     (tester) async {
-      final loginBodies = <Map<String, dynamic>>[];
       final loginSendOtpBodies = <Map<String, dynamic>>[];
       final otpSendBodies = <Map<String, dynamic>>[];
       final otpVerifyBodies = <Map<String, dynamic>>[];
@@ -664,51 +666,20 @@ void main() {
               : jsonDecode(req.body) as Map<String, dynamic>;
 
           if (req.method == 'POST' && path == '/api/auth/login') {
-            loginBodies.add(body);
-            switch (scenario) {
-              case 'wrong_password':
-              case 'unset_password':
-                return http.Response(
-                  jsonEncode({'message': 'Invalid email or password.'}),
-                  401,
-                );
-              case 'unverified_email':
-                return http.Response(
-                  jsonEncode({
-                    'message':
-                        'Please verify your email before using it to log in.',
-                  }),
-                  403,
-                );
-              case 'blocked':
-                return http.Response(
-                  jsonEncode({
-                    'message':
-                        'Your account has been blocked by an administrator.',
-                  }),
-                  403,
-                );
-              default:
-                return http.Response(
-                  jsonEncode({
-                    'user': {
-                      'id': 'u-gaurav',
-                      'name': 'Gaurav',
-                      'email': body['email'],
-                      'treeId': null,
-                      'rootPersonId': null,
-                      'membershipStatus': 'none',
-                      'role': 'user',
-                    },
-                    'token': 'jwt-normal',
-                  }),
-                  200,
-                );
-            }
+            fail('Flutter email login should use /api/auth/login/send-otp + /api/auth/otp/verify just like the website');
           }
 
           if (req.method == 'POST' && path == '/api/auth/login/send-otp') {
             loginSendOtpBodies.add(body);
+            if (scenario == 'blocked') {
+              return http.Response(
+                jsonEncode({
+                  'message':
+                      'Your account has been blocked by an administrator.',
+                }),
+                403,
+              );
+            }
             if (scenario == 'unset_password') {
               return http.Response(
                 jsonEncode({
@@ -815,9 +786,9 @@ void main() {
         '  GauravK2709@gmail.com  ',
       );
       await tester.enterText(find.byType(TextField).at(1), 'secret123');
-      await tester.tap(find.text('Sign In'));
+      await tester.tap(find.text('Continue & Send OTP'));
       await tester.pumpAndSettle();
-      expect(loginBodies.last['email'], 'gauravk2709@gmail.com');
+      expect(loginSendOtpBodies.last['email'], 'gauravk2709@gmail.com');
       expect(
         find.text('Your account has been blocked by an administrator.'),
         findsOneWidget,
@@ -825,15 +796,15 @@ void main() {
 
       // 2. Wrong password preserves accurate error.
       scenario = 'wrong_password';
-      await tester.ensureVisible(find.text('Sign In'));
-      await tester.tap(find.text('Sign In'));
+      await tester.ensureVisible(find.text('Continue & Send OTP'));
+      await tester.tap(find.text('Continue & Send OTP'));
       await tester.pumpAndSettle();
-      expect(find.text('Invalid email or password.'), findsOneWidget);
+      expect(find.text('Invalid credentials or password.'), findsOneWidget);
 
-      // 3. Unset password surfaces Forgot password guidance instead of masking it.
+      // 3. Unset password surfaces Forgot password guidance.
       scenario = 'unset_password';
-      await tester.ensureVisible(find.text('Sign In'));
-      await tester.tap(find.text('Sign In'));
+      await tester.ensureVisible(find.text('Continue & Send OTP'));
+      await tester.tap(find.text('Continue & Send OTP'));
       await tester.pumpAndSettle();
       expect(
         find.text(
@@ -842,7 +813,7 @@ void main() {
         findsOneWidget,
       );
 
-      // 4. Forgot password flow resets password and returns cleanly to Sign In.
+      // 4. Forgot password flow resets password and returns cleanly to credentials form.
       await tester.ensureVisible(find.text('Forgot password?'));
       await tester.tap(find.text('Forgot password?'));
       await tester.pumpAndSettle();
@@ -866,13 +837,15 @@ void main() {
         findsOneWidget,
       );
 
-      // 5. Unverified email automatically falls back to loginSendOtp -> OTP verify -> signs in.
-      scenario = 'unverified_email';
+      // 5. Valid credentials send login OTP via /api/auth/login/send-otp, display server notice,
+      // then Verify OTP & Sign in completes login via /api/auth/otp/verify.
+      scenario = 'valid';
       await tester.enterText(find.byType(TextField).at(1), 'newPass123');
-      await tester.ensureVisible(find.text('Sign In'));
-      await tester.tap(find.text('Sign In'));
+      await tester.ensureVisible(find.text('Continue & Send OTP'));
+      await tester.tap(find.text('Continue & Send OTP'));
       await tester.pumpAndSettle();
       expect(loginSendOtpBodies.last['email'], 'gauravk2709@gmail.com');
+      expect(find.text('6-digit OTP sent to your email.'), findsOneWidget);
       expect(find.text('Verify OTP & Sign in'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField).last, '654321');
@@ -941,4 +914,313 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Vanshavali setup'), findsOneWidget);
   });
+
+  testWidgets(
+    'website-registered user with existing 7-member 3-gen family opens Family Tree directly, supports search, session restore, and logout',
+    (tester) async {
+      final sessionStore = MemorySessionStore();
+      var getTreeCalls = 0;
+
+      MockClient createMockClient() => MockClient((req) async {
+        final path = req.url.path;
+        if (req.method == 'POST' && path == '/api/auth/login/send-otp') {
+          return http.Response(
+            jsonEncode({
+              'message': '6-digit OTP sent to your email.',
+              'cooldownSeconds': 30,
+              'emailSent': true,
+            }),
+            200,
+          );
+        }
+        if (req.method == 'POST' && path == '/api/auth/otp/verify') {
+          return http.Response(
+            jsonEncode({
+              'user': {
+                'id': 'u-web-1',
+                'name': 'Nikita',
+                'email': 'member@example.com',
+                'treeId': 't-web-family',
+                'rootPersonId': 'p-self',
+                'membershipStatus': 'approved',
+                'role': 'user',
+              },
+              'token': 'jwt-web-user',
+            }),
+            200,
+          );
+        }
+        if (req.method == 'GET' && path == '/api/auth/me') {
+          return http.Response(
+            jsonEncode({
+              'user': {
+                'id': 'u-web-1',
+                'name': 'Nikita',
+                'email': 'member@example.com',
+                'treeId': 't-web-family',
+                'rootPersonId': 'p-self',
+                'membershipStatus': 'approved',
+                'role': 'user',
+              },
+            }),
+            200,
+          );
+        }
+        if (req.method == 'GET' && path == '/api/tree') {
+          getTreeCalls++;
+          return http.Response(
+            jsonEncode({
+              'treeId': 't-web-family',
+              'rootPersonId': 'p-self',
+              'tree': {
+                'id': 't-web-family',
+                'name': 'Test Family',
+                'kul': 'Patil',
+                'gotra': 'Kashyap',
+                'district': 'Nashik',
+                'taluka': 'Sinnar',
+                'nativeVillage': 'Wavi',
+              },
+              'people': [
+                {
+                  'id': 'p-g1-a',
+                  'name': 'Ancestor One',
+                  'gender': 'male',
+                  'generation': 1,
+                  'relationToUser': 'grandfather',
+                  'parents': const [],
+                  'spouses': const ['p-g1-b'],
+                },
+                {
+                  'id': 'p-g1-b',
+                  'name': 'Ancestor Two',
+                  'gender': 'female',
+                  'generation': 1,
+                  'relationToUser': 'grandmother',
+                  'parents': const [],
+                  'spouses': const ['p-g1-a'],
+                },
+                {
+                  'id': 'p-g2-a',
+                  'name': 'Parent One',
+                  'gender': 'male',
+                  'generation': 2,
+                  'relationToUser': 'father',
+                  'parents': const [
+                    {'personId': 'p-g1-a', 'type': 'biological'},
+                    {'personId': 'p-g1-b', 'type': 'biological'},
+                  ],
+                  'spouses': const ['p-g2-b'],
+                },
+                {
+                  'id': 'p-g2-b',
+                  'name': 'Parent Two',
+                  'gender': 'female',
+                  'generation': 2,
+                  'relationToUser': 'mother',
+                  'parents': const [],
+                  'spouses': const ['p-g2-a'],
+                },
+                {
+                  'id': 'p-g2-c',
+                  'name': 'Uncle Member',
+                  'gender': 'male',
+                  'generation': 2,
+                  'relationToUser': 'uncle',
+                  'parents': const [
+                    {'personId': 'p-g1-a', 'type': 'biological'},
+                    {'personId': 'p-g1-b', 'type': 'biological'},
+                  ],
+                  'spouses': const [],
+                },
+                {
+                  'id': 'p-self',
+                  'name': 'Self Member',
+                  'gender': 'female',
+                  'generation': 3,
+                  'relationToUser': 'self',
+                  'isSelf': true,
+                  'parents': const [
+                    {'personId': 'p-g2-a', 'type': 'biological'},
+                    {'personId': 'p-g2-b', 'type': 'biological'},
+                  ],
+                  'spouses': const [],
+                },
+                {
+                  'id': 'p-g3-b',
+                  'name': 'Sibling Member',
+                  'gender': 'male',
+                  'generation': 3,
+                  'relationToUser': 'brother',
+                  'parents': const [
+                    {'personId': 'p-g2-a', 'type': 'biological'},
+                    {'personId': 'p-g2-b', 'type': 'biological'},
+                  ],
+                  'spouses': const [],
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        if (req.method == 'GET' && path == '/api/join-requests') {
+          return http.Response(jsonEncode({'requests': const []}), 200);
+        }
+        if (req.method == 'POST' && path == '/api/auth/logout') {
+          return http.Response(jsonEncode({'message': 'Logged out.'}), 200);
+        }
+        return http.Response(jsonEncode(const {}), 200);
+      });
+
+      await tester.pumpWidget(
+        GenealogyApp(
+          api: ApiClient(
+            sessionStore: sessionStore,
+            httpClient: createMockClient(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byType(TextField).at(0),
+        '  Member@Example.com  ',
+      );
+      await tester.enterText(find.byType(TextField).at(1), 'secret123');
+      await tester.tap(find.text('Continue & Send OTP'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField).last, '123456');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Verify OTP & Sign in'));
+      await tester.tap(find.text('Verify OTP & Sign in'));
+      await tester.pumpAndSettle();
+
+      // Opens existing Family Tree directly — NOT Vanshavali Setup.
+      expect(find.text('Vanshavali setup'), findsNothing);
+      expect(find.textContaining('7'), findsWidgets);
+      expect(find.text('Self Member'), findsWidgets);
+      expect(getTreeCalls, greaterThanOrEqualTo(1));
+
+      // Search filters existing members.
+      await tester.tap(find.byIcon(Icons.search_rounded));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Uncle Member');
+      await tester.pumpAndSettle();
+      expect(find.text('Uncle Member'), findsWidgets);
+
+      // App restart restores saved session directly into existing Family Tree.
+      expect(sessionStore.token, 'jwt-web-user');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        GenealogyApp(
+          api: ApiClient(
+            sessionStore: sessionStore,
+            httpClient: createMockClient(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Vanshavali setup'), findsNothing);
+      expect(find.text('Self Member'), findsWidgets);
+    },
+  );
+
+  testWidgets(
+    'handles server 502 OTP failure, unexpected API payloads, and blocked restored sessions accurately',
+    (tester) async {
+      // 1. 502 OTP delivery error surfaces specific backend message.
+      final api502 = ApiClient(
+        sessionStore: MemorySessionStore(),
+        httpClient: MockClient((req) async {
+          if (req.url.path == '/api/auth/login/send-otp') {
+            return http.Response(
+              jsonEncode({
+                'message':
+                    'Could not send verification OTP right now. Please try again shortly.',
+              }),
+              502,
+            );
+          }
+          return http.Response('{}', 200);
+        }),
+      );
+      await tester.pumpWidget(GenealogyApp(api: api502));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField).at(0), 'user@example.com');
+      await tester.enterText(find.byType(TextField).at(1), 'secret123');
+      await tester.tap(find.text('Continue & Send OTP'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Could not send verification OTP right now. Please try again shortly.',
+        ),
+        findsOneWidget,
+      );
+
+      // 2. Unexpected 200 login payload without user object surfaces clean error instead of TypeError.
+      final apiMalformed = ApiClient(
+        sessionStore: MemorySessionStore(),
+        httpClient: MockClient((req) async {
+          if (req.url.path == '/api/auth/login/send-otp') {
+            return http.Response(
+              jsonEncode({'message': 'OTP sent', 'cooldownSeconds': 30}),
+              200,
+            );
+          }
+          if (req.url.path == '/api/auth/otp/verify') {
+            return http.Response(jsonEncode({'ok': true}), 200);
+          }
+          return http.Response('{}', 200);
+        }),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(GenealogyApp(api: apiMalformed));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField).at(0), 'user@example.com');
+      await tester.enterText(find.byType(TextField).at(1), 'secret123');
+      await tester.tap(find.text('Continue & Send OTP'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, '123456');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Verify OTP & Sign in'));
+      await tester.tap(find.text('Verify OTP & Sign in'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Unexpected account response from server. Please try again.'),
+        findsOneWidget,
+      );
+
+      // 3. Blocked account on restored session signs out cleanly and shows blocked banner.
+      final blockedStore = MemorySessionStore('old-token');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        GenealogyApp(
+          api: ApiClient(
+            sessionStore: blockedStore,
+            httpClient: MockClient((req) async {
+              if (req.url.path == '/api/auth/me') {
+                return http.Response(
+                  jsonEncode({
+                    'message':
+                        'Your account has been blocked by an administrator.',
+                  }),
+                  403,
+                );
+              }
+              return http.Response('{}', 200);
+            }),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(blockedStore.token, isNull);
+      expect(
+        find.text('Your account has been blocked by an administrator.'),
+        findsOneWidget,
+      );
+    },
+  );
 }

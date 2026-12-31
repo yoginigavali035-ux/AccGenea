@@ -21,6 +21,7 @@ void main() {
       'birthplace': '',
       'marriageDate': null,
       'deathDate': null,
+      'isAlive': true,
       'currentPlace': '',
       'contactNumber': '',
       'phone': '',
@@ -150,5 +151,61 @@ void main() {
       }
     }
     expect(layoutTree(const []).positions, isEmpty);
+  });
+
+  test('Person life status, PersonInput.toJson, and exact calendar age calculations', () {
+    final living = Person.fromJson({
+      'id': 'a1',
+      'name': 'Shantaram Kumbhare',
+      'dateOfBirth': '1950-06-15',
+      'isAlive': true,
+      'currentAddress': 'Nashik, Maharashtra',
+    });
+    expect(living.isAlive, isTrue);
+    expect(living.isDeceased, isFalse);
+    expect(
+      living.ageYears(now: DateTime(2026, 6, 14)),
+      75,
+    );
+    expect(
+      living.ageYears(now: DateTime(2026, 6, 15)),
+      76,
+    );
+
+    final deceasedWithDates = Person.fromJson({
+      'id': 'd1',
+      'name': 'Kamal Kumbhare',
+      'dateOfBirth': '1944-05-10',
+      'deathDate': '2018-03-01',
+      'isAlive': true, // deathDate takes precedence like backend formatPerson
+    });
+    expect(deceasedWithDates.isAlive, isFalse);
+    expect(deceasedWithDates.isDeceased, isTrue);
+    expect(deceasedWithDates.ageYears(now: DateTime(2026, 12, 28)), 73);
+
+    final legacyDeceased = Person.fromJson({
+      'id': 'd2',
+      'name': 'Legacy Ancestor',
+      'dateOfBirth': '1930-01-01',
+      'isAlive': false,
+    });
+    expect(legacyDeceased.isAlive, isFalse);
+    expect(legacyDeceased.deathDate, isNull);
+    expect(legacyDeceased.ageYears(now: DateTime(2026, 12, 28)), isNull);
+
+    final futureDob = Person.fromJson({
+      'id': 'f1',
+      'name': 'Future',
+      'dateOfBirth': '2099-01-01',
+    });
+    expect(futureDob.ageYears(now: DateTime(2026, 12, 28)), isNull);
+
+    final switchedToAlive = PersonInput(
+      name: 'Edited',
+      isAlive: true,
+      deathDate: DateTime(2020, 1, 1),
+    ).toJson();
+    expect(switchedToAlive['isAlive'], isTrue);
+    expect(switchedToAlive['deathDate'], isNull);
   });
 }

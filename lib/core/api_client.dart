@@ -151,11 +151,11 @@ class ApiClient {
         onUnauthorized?.call();
       }
       throw ApiException(
-        response.statusCode >= 500
-            ? 'The server had a problem (HTTP ${response.statusCode}). '
-                  'Please try again later.'
-            : data?['message'] as String? ??
-                  'Upload failed (HTTP ${response.statusCode}).',
+        _errorMessageForStatus(
+          response.statusCode,
+          data,
+          fallback: 'Upload failed (HTTP ${response.statusCode}).',
+        ),
         statusCode: response.statusCode,
       );
     }
@@ -217,11 +217,11 @@ class ApiClient {
         onUnauthorized?.call();
       }
       throw ApiException(
-        response.statusCode >= 500
-            ? 'The server had a problem (HTTP ${response.statusCode}). '
-                  'Please try again later.'
-            : data?['message'] as String? ??
-                  'Something went wrong (HTTP ${response.statusCode}).',
+        _errorMessageForStatus(
+          response.statusCode,
+          data,
+          fallback: 'Something went wrong (HTTP ${response.statusCode}).',
+        ),
         statusCode: response.statusCode,
       );
     }
@@ -232,6 +232,25 @@ class ApiClient {
       );
     }
     return data;
+  }
+
+  String _errorMessageForStatus(
+    int statusCode,
+    Json? data, {
+    required String fallback,
+  }) {
+    final serverMessage = (data?['message'] as String? ?? '').trim();
+    if (statusCode >= 500) {
+      // Preserve explicit gateway/delivery notices (e.g. 502 OTP failure) while
+      // shielding raw HTTP 500 server error details.
+      if ((statusCode == 502 || statusCode == 503 || statusCode == 504) &&
+          serverMessage.isNotEmpty) {
+        return serverMessage;
+      }
+      return 'The server had a problem (HTTP $statusCode). '
+          'Please try again later.';
+    }
+    return serverMessage.isNotEmpty ? serverMessage : fallback;
   }
 
   Json? _decode(http.Response response) {

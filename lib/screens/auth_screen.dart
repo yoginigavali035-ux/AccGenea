@@ -51,6 +51,7 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _obscureNewPassword = true;
   bool _obscureConfirmNew = true;
   bool _busy = false;
+  String? _otpNotice;
   String? _error;
   String? _success;
 
@@ -110,98 +111,7 @@ class _AuthScreenState extends State<AuthScreen> {
     }
     final parsed = parseContactInput(_contact.text);
     if (parsed == null) return;
-    if (parsed.kind == RegistrationContactKind.whatsapp) {
-      await _sendLoginOtp(parsed);
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-      _success = null;
-    });
-    final auth = context.read<AuthController>();
-    try {
-      await auth.login(parsed.email!, _password.text);
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      final lowerMsg = e.message.toLowerCase();
-      final unverifiedEmail =
-          e.statusCode == 403 && lowerMsg.contains('verify your email');
-      if (unverifiedEmail) {
-        await _fallbackToSendLoginOtp(parsed, originalError: e.message);
-        return;
-      }
-      if (e.statusCode == 401) {
-        await _diagnoseEmailPasswordFailure(parsed, originalError: e.message);
-        return;
-      }
-      setState(() => _error = e.message);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _diagnoseEmailPasswordFailure(
-    ParsedContactInput parsed, {
-    required String originalError,
-  }) async {
-    final auth = context.read<AuthController>();
-    try {
-      final res = await auth.sendLoginOtpWithNotice(
-        email: parsed.email,
-        countryCode: parsed.countryCode,
-        mobileNumber: parsed.mobileNumber,
-        password: _password.text,
-      );
-      if (!mounted) return;
-      if (res.dispatched) {
-        setState(() {
-          _otpStep = true;
-          _otpFromOtpOnlyLogin = false;
-        });
-        _startCooldown(res.cooldownSeconds);
-        return;
-      }
-      setState(() => _error = originalError);
-    } on ApiException catch (probeError) {
-      if (!mounted) return;
-      final probeMsg = probeError.message.trim();
-      final isGenericMismatch =
-          probeError.statusCode == 401 &&
-          probeMsg.toLowerCase().contains('invalid credentials');
-      setState(() {
-        _error = isGenericMismatch || probeMsg.isEmpty
-            ? originalError
-            : probeMsg;
-      });
-    }
-  }
-
-  Future<void> _fallbackToSendLoginOtp(
-    ParsedContactInput parsed, {
-    required String originalError,
-  }) async {
-    final auth = context.read<AuthController>();
-    try {
-      final res = await auth.sendLoginOtpWithNotice(
-        email: parsed.email,
-        countryCode: parsed.countryCode,
-        mobileNumber: parsed.mobileNumber,
-        password: _password.text,
-      );
-      if (!mounted) return;
-      if (res.dispatched) {
-        setState(() {
-          _otpStep = true;
-          _otpFromOtpOnlyLogin = false;
-        });
-        _startCooldown(res.cooldownSeconds);
-        return;
-      }
-      setState(() => _error = originalError);
-    } on ApiException catch (otpErr) {
-      if (mounted) setState(() => _error = otpErr.message);
-    }
+    await _sendLoginOtp(parsed);
   }
 
   Future<void> _sendOtpOnlyLogin() async {
@@ -227,6 +137,7 @@ class _AuthScreenState extends State<AuthScreen> {
       setState(() {
         _otpStep = true;
         _otpFromOtpOnlyLogin = true;
+        _otpNotice = null;
       });
       _startCooldown(cooldown);
     } on ApiException catch (e) {
@@ -326,18 +237,26 @@ class _AuthScreenState extends State<AuthScreen> {
     });
     final auth = context.read<AuthController>();
     try {
-      final cooldown = await auth.sendLoginOtp(
+      final res = await auth.sendLoginOtpWithNotice(
         email: parsed.email,
         countryCode: parsed.countryCode,
         mobileNumber: parsed.mobileNumber,
         password: _password.text,
       );
       if (!mounted) return;
+      if (!res.dispatched) {
+        setState(
+          () => _error =
+              'Unexpected response from server while sending OTP. Please try again.',
+        );
+        return;
+      }
       setState(() {
         _otpStep = true;
         _otpFromOtpOnlyLogin = false;
+        _otpNotice = res.message.isNotEmpty ? res.message : null;
       });
-      _startCooldown(cooldown);
+      _startCooldown(res.cooldownSeconds);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -665,9 +584,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   validator: (v) {
                     final parsed = parseContactInput(v ?? '');
                     if (parsed == null) {
-                      return _registering
-                          ? l10n.invalidContactOrEmailError
-                          : l10n.invalidEmailError;
+                      return l10n.invalidContactOrEmailError;
                     }
                     return null;
                   },
@@ -833,10 +750,8 @@ class _AuthScreenState extends State<AuthScreen> {
                                 color: Colors.white,
                               ),
                             ),
-                            if (_registering) ...[
-                              const SizedBox(width: 10),
-                              Text(l10n.sendingOtp),
-                            ],
+                            const SizedBox(width: 10),
+                            Text(l10n.sendingOtp),
                           ],
                         )
                       : Row(
@@ -853,7 +768,7 @@ class _AuthScreenState extends State<AuthScreen> {
                               child: Text(
                                 _registering
                                     ? l10n.sendVerificationOtp
-                                    : l10n.signInButton,
+                                    : l10n.continueAndSendOtp,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -875,6 +790,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           _registering = !_registering;
                           _otpStep = false;
                           _otpFromOtpOnlyLogin = false;
+                          _otpNotice = null;
                           _forgotStep = false;
                           _forgotOtpSent = false;
                           _otp.clear();
@@ -946,7 +862,7 @@ class _AuthScreenState extends State<AuthScreen> {
           child: Text(
             _registering
                 ? l10n.otpSentNotice(target)
-                : l10n.loginOtpNotice(target),
+                : (_otpNotice ?? l10n.loginOtpNotice(target)),
             style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w500,
@@ -1045,6 +961,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   : () => setState(() {
                       _otpStep = false;
                       _otpFromOtpOnlyLogin = false;
+                      _otpNotice = null;
                       _otp.clear();
                       _error = null;
                     }),
