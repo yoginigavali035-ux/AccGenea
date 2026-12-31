@@ -4,10 +4,12 @@
 //
 // Writes store_assets/play/shots/raw/*.png (1080 x 2400);
 // store_assets/play/src/build.mjs then puts each in a phone.
+// store_assets/apple/shots uses the same screens at Apple's sizes.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -15,15 +17,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:genealogy_application/app.dart';
 import 'package:genealogy_application/core/api_client.dart';
 import 'package:genealogy_application/core/theme.dart';
-import 'package:genealogy_application/screens/vanshavali/vanshavali_export_screen.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../test/support/memory_session_store.dart';
-
-const _out = 'store_assets/play/shots/raw';
-const _dpr = 2.75;
 
 Map<String, Object?> _p(
   String id,
@@ -150,13 +148,47 @@ Future<void> _loadFonts() async {
   await load('Fraunces', 'assets/fonts/Fraunces.ttf');
   // Indian scripts on the language screen; Android has its own fonts for them.
   for (final f in Brand.fontFallbacks) {
-    await load(f, 'C:/Windows/Fonts/Nirmala.ttc');
+    if (Platform.isWindows) {
+      await load(f, 'C:/Windows/Fonts/Nirmala.ttc');
+    } else if (_macFonts[f] case final file?) {
+      await load(f, file);
+    }
   }
 }
 
-void main() {
+const _mac = '/System/Library/Fonts';
+const _macFonts = {
+  'Noto Sans Devanagari': '$_mac/Supplemental/Devanagari Sangam MN.ttc',
+  'Noto Sans Bengali': '$_mac/Supplemental/Bangla Sangam MN.ttc',
+  'Noto Sans Gujarati': '$_mac/Supplemental/Gujarati Sangam MN.ttc',
+  'Noto Sans Tamil': '$_mac/Supplemental/Tamil Sangam MN.ttc',
+  'Noto Sans Telugu': '$_mac/Supplemental/Telugu Sangam MN.ttc',
+  'Noto Sans Kannada': '$_mac/Supplemental/Kannada Sangam MN.ttc',
+  'Noto Sans Malayalam': '$_mac/Supplemental/Malayalam Sangam MN.ttc',
+  'Noto Sans Gurmukhi': '$_mac/Supplemental/Gurmukhi Sangam MN.ttc',
+  'Noto Sans Oriya': '$_mac/Supplemental/Oriya Sangam MN.ttc',
+  'Noto Naskh Arabic': '$_mac/GeezaPro.ttc',
+};
+
+void main() => renderScreens(
+  out: 'store_assets/play/shots/raw',
+  size: const Size(1080, 2400),
+  dpr: 2.75,
+  top: 40,
+);
+
+/// Draws every screen to `out`. [top] leaves room for the status bar that the
+/// image script draws, [bottom] for the iPhone home bar.
+void renderScreens({
+  required String out,
+  required Size size,
+  required double dpr,
+  required double top,
+  double bottom = 0,
+  TargetPlatform platform = TargetPlatform.android,
+}) {
   final screens = <String, Future<void> Function(WidgetTester, _Go)>{
-    'tree': (t, go) async {},
+    'tree': (t, go) => go(find.text('Fit All')),
     'member': (t, go) => go(find.textContaining('Prakash').first),
     'add-relative': (t, go) => go(find.text('Add Relative')),
     'vanshavali': (t, go) async {
@@ -165,10 +197,12 @@ void main() {
     },
     'pdf': (t, go) async {
       await go(find.text('Vanshavali').last);
-      await t.ensureVisible(find.text('Print / Save PDF'));
+      await t.ensureVisible(find.text('Print Options'));
       await t.pumpAndSettle();
-      await go(find.text('Print / Save PDF'));
-      expect(find.byType(VanshavaliExportScreen), findsOneWidget);
+      await go(find.text('Print Options'));
+      expect(find.text('Select Print Option'), findsOneWidget);
+      await t.ensureVisible(find.text('Preview & Print'));
+      await t.pumpAndSettle();
     },
     'list': (t, go) => go(find.text('List').last),
     'language': (t, go) async {
@@ -182,10 +216,13 @@ void main() {
     testWidgets(name, (tester) async {
       SharedPreferences.setMockInitialValues({});
       debugDisableShadows = false;
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = _dpr;
-      // Room for the status bar that build.mjs draws.
-      tester.view.padding = const FakeViewPadding(top: 40 * _dpr);
+      debugDefaultTargetPlatformOverride = platform;
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = dpr;
+      tester.view.padding = FakeViewPadding(
+        top: top * dpr,
+        bottom: bottom * dpr,
+      );
       addTearDown(tester.view.reset);
       await tester.runAsync(_loadFonts);
 
@@ -212,13 +249,14 @@ void main() {
       await tester.runAsync(() async {
         final box =
             key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-        final image = await box.toImage(pixelRatio: _dpr);
+        final image = await box.toImage(pixelRatio: dpr);
         final png = await image.toByteData(format: ui.ImageByteFormat.png);
-        File('$_out/$name.png')
+        File('$out/$name.png')
           ..createSync(recursive: true)
           ..writeAsBytesSync(png!.buffer.asUint8List());
       });
       debugDisableShadows = true;
+      debugDefaultTargetPlatformOverride = null;
     });
   }
 }

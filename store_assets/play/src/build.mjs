@@ -47,7 +47,7 @@ const SHOTS = [
   ['02_member', 'MEMBER PROFILE', 'Every relative', 'has a story', 'Dates, places and family links together', 'member'],
   ['03_add_relative', 'ADD RELATIVES', 'Grow your tree', 'step by step', 'Add parents, partners, siblings and children', 'add-relative'],
   ['04_vanshavali', 'VANSHAVALI', 'Your lineage,', 'by generation', 'A traditional generation-wise family record', 'vanshavali'],
-  ['05_pdf', 'PRINT AND PDF', 'Print your', 'Vanshavali', 'Choose from four PDF layouts', 'pdf'],
+  ['05_pdf', 'PRINT AND PDF', 'Print your', 'Vanshavali', 'Choose from five PDF layouts', 'pdf'],
   ['06_members_list', 'MEMBERS', 'Find anyone', 'in seconds', 'Search and filter your family list', 'list'],
   ['07_requests', 'JOIN REQUESTS', 'You approve', 'who joins', 'Accept or reject each request', 'requests'],
   ['08_languages', 'LANGUAGES', 'Use it in', 'your language', 'Choose from 23 languages', 'language'],
