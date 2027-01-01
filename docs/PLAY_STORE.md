@@ -1,4 +1,4 @@
-# Publishing AccGenea on Google Play
+# Publishing VanshVaat on Google Play
 
 Package name: **`com.acczite.accgenea`** (permanent after the first upload).
 
@@ -15,8 +15,8 @@ Package name: **`com.acczite.accgenea`** (permanent after the first upload).
 ## Before sending for review
 
 - **Privacy policy:** `https://genealogy.acczite.com/privacy-policy` (also in
-  `lib/widgets/account_policy_links.dart`). It must name AccGenea and mention photos.
-- **Account deletion:** `https://genealogy.acczite.com/account-delete`. It must name AccGenea.
+  `lib/widgets/account_policy_links.dart`). It must name VanshVaat and mention photos.
+- **Account deletion:** `https://genealogy.acczite.com/account-delete`. It must name VanshVaat.
   In the app, Delete account calls `DELETE /api/auth/account` and signs the user out.
 - **Reviewer login:** give a working email and password for an account that already has a tree.
   Reviewers cannot receive the sign-up code.

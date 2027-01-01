@@ -1,4 +1,4 @@
-# AccGenea store images
+# VanshVaat store images
 
 Everything is in `play/`. The people on the screens are made up.
 

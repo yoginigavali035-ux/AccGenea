@@ -4,28 +4,31 @@
 """
 import json
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops
+
+IVORY = (253, 248, 240)  # splash_ivory on Android, and LaunchScreen.storyboard
 
 root = Path(__file__).resolve().parents[2]
 assets = root / 'ios/Runner/Assets.xcassets'
-logo = Image.open(root / 'assets/images/accgenea_logo.png').convert('RGB')
+logo = Image.open(root / 'assets/images/vanshvaat_logo.png').convert('RGB')
 
-# The badge is a 1168 px circle at (33.5, 21) in the 1254 px file.
-S = 4
-mask = Image.new('L', (1168 * S, 1168 * S), 0)
-ImageDraw.Draw(mask).ellipse((3 * S, 3 * S, 1165 * S, 1165 * S), fill=255)
-badge = logo.crop((33, 21, 1201, 1189)).convert('RGBA')
-badge.putalpha(mask.resize((1168, 1168), Image.LANCZOS))
+# The logo's paper has a faint grain. Make it one flat ivory, so no edge shows.
+r, g, b = ImageChops.difference(logo, Image.new('RGB', logo.size, IVORY)).split()
+ink = ImageChops.lighter(ImageChops.lighter(r, g), b).point(lambda v: 255 if v > 10 else 0)
+logo = Image.composite(logo, Image.new('RGB', logo.size, IVORY), ink)
 
-# Same look as the Google Play icon. Apple refuses transparency, so RGB.
-icon = Image.new('RGB', (1024, 1024), '#064E46')
-b = badge.resize((960, 960), Image.LANCZOS)
-icon.paste(b, (32, 32), b)
+# The icon leaves out the tagline (below y = 1052), too small to read, like the
+# Android icon. Apple refuses transparency, so RGB.
+art = logo.crop((130, 92, 1170, 1052))
+width = 900
+art = art.resize((width, round(art.height * width / art.width)), Image.LANCZOS)
+icon = Image.new('RGB', (1024, 1024), IVORY)
+icon.paste(art, ((1024 - art.width) // 2, (1024 - art.height) // 2))
 folder = assets / 'AppIcon.appiconset'
 for i in json.loads((folder / 'Contents.json').read_text())['images']:
-    px = round(float(i['size'].split('x')[0]) * int(i['scale'][0]))
+    px = round(float(i['size'].split('x')[0]) * float(i['scale'][0]))
     icon.resize((px, px), Image.LANCZOS).save(folder / i['filename'])
 
 for scale, suffix in ((1, ''), (2, '@2x'), (3, '@3x')):
-    badge.resize((270 * scale, 270 * scale), Image.LANCZOS).save(
+    logo.resize((270 * scale, 270 * scale), Image.LANCZOS).save(
         assets / f'LaunchImage.imageset/LaunchImage{suffix}.png', optimize=True)
