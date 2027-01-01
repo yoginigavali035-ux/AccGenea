@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api_exception.dart';
+import '../core/app_brand.dart';
 import '../l10n/app_localizations.dart';
 import '../repositories/system_repository.dart';
 import '../state/auth_controller.dart';
@@ -53,8 +54,10 @@ class _ConnectionErrorScreenState extends State<ConnectionErrorScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const AppLogo(size: 160),
-              const SizedBox(height: 24),
+              const AppLogo(size: 160, variant: BrandLogoVariant.emblem),
+              const SizedBox(height: 12),
+              const LocalizedBrandName(fontSize: 24),
+              const SizedBox(height: 20),
               const Icon(Icons.cloud_off, size: 40),
               const SizedBox(height: 16),
               ErrorBanner(_error ?? context.watch<AuthController>().error),

@@ -10,7 +10,7 @@ class AppLocalizationsPa extends AppLocalizations {
   AppLocalizationsPa([String locale = 'pa']) : super(locale);
 
   @override
-  String get appName => 'VanshVaat';
+  String get appName => 'ਵੰਸ਼ਵਾਟ';
 
   @override
   String get productIdentity => 'ਰੂਟਸ ਐਂਡ ਬ੍ਰਾਂਚਿਜ਼';
@@ -1176,7 +1176,7 @@ class AppLocalizationsPa extends AppLocalizations {
 
   @override
   String get deleteAccountBody =>
-      'Your VanshVaat account will be deleted permanently and you will be signed out. If you are the only member of your family tree, the tree and all its records are deleted too. If the tree has other members, its records stay in the tree. This cannot be undone.';
+      'Your Vanshwat account will be deleted permanently and you will be signed out. If you are the only member of your family tree, the tree and all its records are deleted too. If the tree has other members, its records stay in the tree. This cannot be undone.';
 
   @override
   String get accountDeleted => 'Your account has been deleted.';

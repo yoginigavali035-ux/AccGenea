@@ -7,47 +7,115 @@ import '../core/theme.dart';
 
 const _images = 'assets/images';
 
-/// The VanshVaat logo rendered intact with [BoxFit.contain] so neither the
-/// tree artwork nor the "वंशवाट" wordmark is cropped or stretched. Set
-/// [framed] on dark teal surfaces so the logo sits inside a warm-ivory badge
-/// with a subtle champagne-gold border.
+/// Displays a branding image from `assets/images/branding/` according to the
+/// selected language and [variant], keeping original proportions via
+/// [BoxFit.contain] and falling back gracefully to [AppBrand.treeEmblemAsset].
 class AppLogo extends StatelessWidget {
-  const AppLogo({super.key, this.size = 44, this.framed = false});
+  const AppLogo({
+    super.key,
+    this.size = 44,
+    this.framed = false,
+    this.variant = BrandLogoVariant.emblem,
+    this.languageCode,
+  });
 
-  /// Width and height of the logo container.
+  /// Target bounding square dimension for the logo.
   final double size;
 
-  /// Adds a warm-ivory rounded badge with a champagne-gold border for dark
-  /// headers.
+  /// Wraps the logo in a warm-ivory rounded badge with a champagne-gold border
+  /// for dark teal headers.
   final bool framed;
 
-  static ImageProvider imageFor(BuildContext context, double size) {
+  /// Which branding asset to select (`emblem`, `full`, `wordmark`, `auto`).
+  final BrandLogoVariant variant;
+
+  /// Optional explicit language override (defaults to active app locale).
+  final String? languageCode;
+
+  static LanguageBranding _resolveBranding(
+    BuildContext context,
+    String? languageCode,
+  ) => languageCode != null
+      ? AppBrand.forLanguageCode(languageCode)
+      : AppBrand.of(context);
+
+  static ImageProvider imageFor(
+    BuildContext context,
+    double size, {
+    BrandLogoVariant variant = BrandLogoVariant.full,
+    String? languageCode,
+  }) {
+    final branding = _resolveBranding(context, languageCode);
+    final asset = branding.logoAssetFor(variant);
     final pixels = (size * MediaQuery.devicePixelRatioOf(context)).ceil();
     return ResizeImage(
-      const AssetImage(AppBrand.logoAsset),
+      AssetImage(asset),
       width: math.max(1, math.min(pixels, AppBrand.logoFileSize.toInt())),
+    );
+  }
+
+  Widget _buildImage(
+    BuildContext context,
+    LanguageBranding branding,
+    double maxDim,
+  ) {
+    final primaryAsset = branding.logoAssetFor(variant);
+    return Image(
+      image: imageFor(
+        context,
+        maxDim,
+        variant: variant,
+        languageCode: languageCode,
+      ),
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+      semanticLabel: branding.appName,
+      errorBuilder: (context, _, _) {
+        if (primaryAsset != AppBrand.treeEmblemAsset) {
+          return Image.asset(
+            AppBrand.treeEmblemAsset,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.medium,
+            semanticLabel: branding.appName,
+            errorBuilder: (_, _, _) => Icon(
+              Icons.park_rounded,
+              size: maxDim * 0.65,
+              color: Brand.emeraldDark,
+            ),
+          );
+        }
+        return Icon(
+          Icons.park_rounded,
+          size: maxDim * 0.65,
+          color: Brand.emeraldDark,
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final image = Image(
-      image: imageFor(context, size),
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.medium,
-      semanticLabel: AppBrand.displayName,
-    );
+    final branding = _resolveBranding(context, languageCode);
     if (!framed) {
-      return SizedBox.square(dimension: size, child: image);
+      final asset = branding.logoAssetFor(variant);
+      final aspect = AppBrand.aspectRatioFor(asset);
+      final width = aspect >= 1.0 ? size : size * aspect;
+      final height = aspect >= 1.0 ? size / aspect : size;
+      return SizedBox(
+        width: width,
+        height: height,
+        child: _buildImage(context, branding, size),
+      );
     }
-    final pad = (size * 0.06).clamp(2.0, 8.0);
+
+    final pad = (size * 0.08).clamp(3.0, 9.0);
     final radius = (size * 0.24).clamp(10.0, 26.0);
     return Container(
       width: size,
       height: size,
       padding: EdgeInsets.all(pad),
       decoration: BoxDecoration(
-        color: const Color(0xFFFDF8F0),
+        color: const Color(0xFFFEF8F1),
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(
           color: Brand.gold,
@@ -61,12 +129,76 @@ class AppLogo extends StatelessWidget {
           ),
         ],
       ),
-      child: image,
+      child: _buildImage(context, branding, size - pad * 2),
     );
   }
 }
 
-/// "आपल्या कुटुंबाच्या पिढ्यानपिढ्यांचा प्रवास"
+/// Displays the localized app name cleanly, optionally rendering the dedicated
+/// Marathi wordmark artwork when Marathi is active.
+class LocalizedBrandName extends StatelessWidget {
+  const LocalizedBrandName({
+    super.key,
+    this.fontSize = 22,
+    this.color = Brand.tealDeep,
+    this.useMarathiWordmark = false,
+    this.wordmarkHeight = 42,
+    this.textAlign = TextAlign.center,
+    this.wordmarkOnLightSurface = true,
+  });
+
+  final double fontSize;
+  final Color color;
+  final bool useMarathiWordmark;
+  final double wordmarkHeight;
+  final TextAlign textAlign;
+  final bool wordmarkOnLightSurface;
+
+  @override
+  Widget build(BuildContext context) {
+    final branding = AppBrand.of(context);
+    if (useMarathiWordmark && branding.isMarathi) {
+      final wordmark = Image.asset(
+        AppBrand.marathiWordmarkAsset,
+        height: wordmarkHeight,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+        semanticLabel: branding.appName,
+        errorBuilder: (_, _, _) => _textLabel(branding.appName),
+      );
+      if (wordmarkOnLightSurface) return wordmark;
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFEFAF4),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Brand.gold, width: 1.2),
+        ),
+        child: wordmark,
+      );
+    }
+    return _textLabel(branding.appName);
+  }
+
+  Widget _textLabel(String name) => Text(
+    name,
+    textAlign: textAlign,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyle(
+      fontFamily: Brand.headingFont,
+      fontFamilyFallback: Brand.fontFallbacks,
+      fontSize: fontSize,
+      fontWeight: FontWeight.w800,
+      color: color,
+      height: 1.18,
+    ),
+  );
+}
+
+/// Language-aware brand tagline. Displays the Marathi tagline for Devanagari
+/// locales and English tagline otherwise, avoiding untranslated Marathi text on
+/// non-Devanagari locales.
 class BrandTagline extends StatelessWidget {
   const BrandTagline({super.key, this.color = Brand.tealDeep, this.size = 14});
 
@@ -74,20 +206,25 @@ class BrandTagline extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => Text(
-    AppBrand.tagline,
-    textAlign: TextAlign.center,
-    textDirection: TextDirection.ltr,
-    style: TextStyle(
-      fontFamily: Brand.textFont,
-      fontFamilyFallback: Brand.fontFallbacks,
-      fontSize: size,
-      fontWeight: FontWeight.w600,
-      letterSpacing: 0.2,
-      color: color,
-      height: 1.35,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final branding = AppBrand.of(context);
+    final text = branding.isDevanagari
+        ? AppBrand.tagline
+        : 'Preserving Families. Connecting Generations.';
+    return Text(
+      text,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontFamily: Brand.textFont,
+        fontFamilyFallback: Brand.fontFallbacks,
+        fontSize: size,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.2,
+        color: color,
+        height: 1.35,
+      ),
+    );
+  }
 }
 
 /// A small picture from `assets/images`. Without a [label] it is decoration.

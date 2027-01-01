@@ -24,14 +24,15 @@ class PdfAssets {
 
   static Future<PdfAssets> load() async {
     final results = await Future.wait([
-      _tryLoad(AppBrand.logoAsset),
+      _tryLoad(AppBrand.treeEmblemAsset),
       _tryLoad('assets/images/leaf_left.png'),
       _tryLoad('assets/images/leaf_right.png'),
       _tryLoad('assets/images/family_illustration.png'),
       _tryLoad('assets/images/section_divider.png'),
     ]);
+    final logo = results[0] ?? await _tryLoad(AppBrand.fallbackLogoAsset);
     return PdfAssets(
-      logo: results[0],
+      logo: logo,
       leafLeft: results[1],
       leafRight: results[2],
       familyIllustration: results[3],
@@ -85,7 +86,7 @@ void paintPdfImage(
   canvas.drawImageRect(image, src, dst, paint);
 }
 
-/// Paints the full VanshVaat logo intact into a softly rounded [dst] rect.
+/// Paints the tree emblem intact inside [dst] keeping original aspect ratio.
 void paintPdfLogo(
   ui.Canvas canvas,
   ui.Image? logo,
@@ -96,10 +97,27 @@ void paintPdfLogo(
   final paint = ui.Paint()..filterQuality = ui.FilterQuality.medium;
   if (desaturate) paint.colorFilter = _grayscale;
   final bgPaint = ui.Paint()
-    ..color = desaturate ? const Color(0xFFFFFFFF) : const Color(0xFFFDF8F0);
+    ..color = desaturate ? const Color(0xFFFFFFFF) : const Color(0xFFFEF8F1);
   final rrect = ui.RRect.fromRectAndRadius(
     dst,
     ui.Radius.circular(dst.width * 0.2),
+  );
+  final inner = dst.deflate(dst.width * 0.08);
+  final imgAspect = logo.width / logo.height;
+  final boxAspect = inner.width / inner.height;
+  final double drawW;
+  final double drawH;
+  if (imgAspect > boxAspect) {
+    drawW = inner.width;
+    drawH = inner.width / imgAspect;
+  } else {
+    drawH = inner.height;
+    drawW = inner.height * imgAspect;
+  }
+  final drawRect = Rect.fromCenter(
+    center: inner.center,
+    width: drawW,
+    height: drawH,
   );
   canvas
     ..save()
@@ -108,7 +126,7 @@ void paintPdfLogo(
     ..drawImageRect(
       logo,
       Rect.fromLTWH(0, 0, logo.width.toDouble(), logo.height.toDouble()),
-      dst.deflate(dst.width * 0.04),
+      drawRect,
       paint,
     )
     ..restore();

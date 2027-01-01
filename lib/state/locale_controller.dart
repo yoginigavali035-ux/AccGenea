@@ -1,7 +1,10 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/app_languages.dart';
+import '../core/launcher_branding.dart';
 
 /// Persists and exposes the user's selected UI [Locale].
 abstract class LocaleStore {
@@ -44,6 +47,7 @@ class LocaleController extends ChangeNotifier {
     if (match.isNotEmpty) {
       _locale = match.first.locale;
       notifyListeners();
+      unawaited(LauncherBranding.syncLanguage(match.first.code));
     }
   }
 
@@ -54,5 +58,6 @@ class LocaleController extends ChangeNotifier {
       notifyListeners();
     }
     await _store.write(lang.code);
+    unawaited(LauncherBranding.syncLanguage(lang.code));
   }
 }

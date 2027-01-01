@@ -74,6 +74,7 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/images/branding/
 
   # The website's typefaces (SIL Open Font License, see assets/fonts).
   fonts:

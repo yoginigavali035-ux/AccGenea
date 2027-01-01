@@ -143,7 +143,7 @@ abstract class AppLocalizations {
   /// No description provided for @appName.
   ///
   /// In en, this message translates to:
-  /// **'VanshVaat'**
+  /// **'Vanshwat'**
   String get appName;
 
   /// No description provided for @productIdentity.
@@ -2225,7 +2225,7 @@ abstract class AppLocalizations {
   /// No description provided for @deleteAccountBody.
   ///
   /// In en, this message translates to:
-  /// **'Your VanshVaat account will be deleted permanently and you will be signed out. If you are the only member of your family tree, the tree and all its records are deleted too. If the tree has other members, its records stay in the tree. This cannot be undone.'**
+  /// **'Your Vanshwat account will be deleted permanently and you will be signed out. If you are the only member of your family tree, the tree and all its records are deleted too. If the tree has other members, its records stay in the tree. This cannot be undone.'**
   String get deleteAccountBody;
 
   /// No description provided for @accountDeleted.

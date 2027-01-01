@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api_exception.dart';
+import '../core/app_brand.dart';
 import '../core/theme.dart';
 import '../l10n/app_localizations.dart';
 import '../models/admin_models.dart';
@@ -668,7 +669,7 @@ class _AdminHeader extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const AppLogo(size: 40, framed: true),
+          const AppLogo(size: 40, framed: true, variant: BrandLogoVariant.emblem),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -703,7 +704,7 @@ class _AdminHeader extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   adminEmail.isNotEmpty
-                      ? '${l10n.appName} · $adminEmail'
+                      ? '${AppBrand.of(context).appName} · $adminEmail'
                       : 'Manage hierarchies, graphs & users',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

@@ -1281,21 +1281,20 @@ class _BrandingHeader extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      AppLogo(size: compact ? 84 : 150, framed: true),
-                      SizedBox(height: compact ? 6 : 10),
-                      Text(
-                        AppBrand.displayName,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: Brand.headingFont,
-                          fontFamilyFallback: Brand.fontFallbacks,
-                          fontSize: compact ? 18 : 24,
-                          fontWeight: FontWeight.w700,
-                          color: Brand.goldBright,
-                          height: 1.2,
-                        ),
+                      AppLogo(
+                        size: compact ? 84 : 136,
+                        framed: true,
+                        variant: BrandLogoVariant.emblem,
                       ),
-                      const SizedBox(height: 2),
+                      SizedBox(height: compact ? 8 : 12),
+                      LocalizedBrandName(
+                        fontSize: compact ? 20 : 26,
+                        color: Brand.goldBright,
+                        useMarathiWordmark: true,
+                        wordmarkHeight: compact ? 34 : 46,
+                        wordmarkOnLightSurface: false,
+                      ),
+                      const SizedBox(height: 4),
                       Text(
                         AppLocalizations.of(context).productIdentity,
                         textAlign: TextAlign.center,

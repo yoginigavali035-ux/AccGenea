@@ -13,10 +13,11 @@ class AboutScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final branding = AppBrand.of(context);
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          MaterialLocalizations.of(context).aboutListTileTitle(l10n.appName),
+          MaterialLocalizations.of(context).aboutListTileTitle(branding.appName),
         ),
       ),
       body: ListView(
@@ -25,24 +26,22 @@ class AboutScreen extends StatelessWidget {
           const SizedBox(height: 12),
           Center(
             child: LayoutBuilder(
-              builder: (context, constraints) =>
-                  AppLogo(size: (constraints.maxWidth * 0.72).clamp(160.0, 260.0)),
+              builder: (context, constraints) => AppLogo(
+                size: (constraints.maxWidth * 0.65).clamp(140.0, 220.0),
+                variant: BrandLogoVariant.emblem,
+              ),
             ),
           ),
           const SizedBox(height: 18),
-          const Text(
-            AppBrand.displayName,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: Brand.headingFont,
-              fontFamilyFallback: Brand.fontFallbacks,
-              fontSize: 26,
-              fontWeight: FontWeight.w700,
+          Center(
+            child: LocalizedBrandName(
+              fontSize: 30,
               color: Brand.tealDeep,
-              height: 1.2,
+              useMarathiWordmark: true,
+              wordmarkHeight: 56,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
             l10n.productIdentity,
             textAlign: TextAlign.center,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api_exception.dart';
+import '../core/app_brand.dart';
 import '../core/json.dart';
 import '../l10n/app_localizations.dart';
 import '../models/enums.dart';
@@ -246,7 +247,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: const Center(child: AppLogo(size: 40, framed: true)),
+          leading: const Center(
+            child: AppLogo(
+              size: 40,
+              framed: true,
+              variant: BrandLogoVariant.emblem,
+            ),
+          ),
           title: Text(
             pending ? l10n.waitingForApproval : l10n.vanshavaliSetup,
           ),

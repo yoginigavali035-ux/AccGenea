@@ -13,7 +13,7 @@ import '../state/locale_controller.dart';
 import 'account_policy_links.dart';
 import 'brand_art.dart';
 
-/// Deep teal curved mobile header with the VanshVaat logo, title, member
+/// Deep teal curved mobile header with the localized Vanshwat emblem, title, member
 /// count pill, search toggle/expandable bar, notification bell, and profile menu.
 class MobileTreeHeader extends StatelessWidget {
   const MobileTreeHeader({
@@ -168,25 +168,21 @@ class MobileTreeHeader extends StatelessWidget {
           children: [
             Row(
               children: [
-                const AppLogo(size: 42, framed: true),
+                const AppLogo(
+                  size: 42,
+                  framed: true,
+                  variant: BrandLogoVariant.emblem,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        l10n.appName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontFamily: Brand.headingFont,
-                          fontFamilyFallback: Brand.fontFallbacks,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                          height: 1.15,
-                        ),
+                      LocalizedBrandName(
+                        fontSize: 15,
+                        color: Colors.white,
+                        textAlign: TextAlign.start,
                       ),
                       const SizedBox(height: 1),
                       FittedBox(
@@ -481,7 +477,7 @@ class _ProfileMenuDialog extends StatelessWidget {
                               icon: Icons.info_outline_rounded,
                               title: MaterialLocalizations.of(
                                 context,
-                              ).aboutListTileTitle(l10n.appName),
+                              ).aboutListTileTitle(AppBrand.of(context).appName),
                               isRtl: isRtl,
                               onTap: onOpenAbout,
                             ),
@@ -555,23 +551,24 @@ class _ProfileMenuHeader extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 26),
                 child: Row(
                   children: [
-                    const AppLogo(size: 62, framed: true),
+                    const AppLogo(
+                      size: 62,
+                      framed: true,
+                      variant: BrandLogoVariant.emblem,
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Text(
-                            AppBrand.displayName,
-                            style: TextStyle(
-                              fontFamily: Brand.headingFont,
-                              fontFamilyFallback: Brand.fontFallbacks,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: Brand.goldBright,
-                              height: 1.2,
-                            ),
+                          const LocalizedBrandName(
+                            fontSize: 19,
+                            color: Brand.goldBright,
+                            useMarathiWordmark: true,
+                            wordmarkHeight: 30,
+                            wordmarkOnLightSurface: false,
+                            textAlign: TextAlign.start,
                           ),
                           const SizedBox(height: 2),
                           Text(

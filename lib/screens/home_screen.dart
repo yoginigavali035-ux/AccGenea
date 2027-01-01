@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api_exception.dart';
+import '../core/app_brand.dart';
 import '../core/theme.dart';
 import '../l10n/app_localizations.dart';
 import '../models/person.dart';
@@ -420,6 +421,17 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _rail(List<(String, String)> tabs) => NavigationRail(
     backgroundColor: Colors.white,
     indicatorColor: Brand.mintSoft,
+    leading: Padding(
+      padding: const EdgeInsets.fromLTRB(6, 10, 6, 10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: const [
+          AppLogo(size: 40, framed: true, variant: BrandLogoVariant.emblem),
+          SizedBox(height: 4),
+          LocalizedBrandName(fontSize: 11, color: Brand.tealDeep),
+        ],
+      ),
+    ),
     selectedIconTheme: const IconThemeData(color: Brand.emeraldDeep),
     selectedLabelTextStyle: const TextStyle(
       fontFamily: Brand.textFont,
