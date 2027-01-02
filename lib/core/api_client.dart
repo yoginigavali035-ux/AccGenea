@@ -55,8 +55,18 @@ class ApiClient {
     bool authenticated = true,
   }) => _send('GET', path, query: query, authenticated: authenticated);
 
-  Future<Json> post(String path, {Json? body, bool authenticated = true}) =>
-      _send('POST', path, body: body, authenticated: authenticated);
+  Future<Json> post(
+    String path, {
+    Json? body,
+    bool authenticated = true,
+    bool saveToken = true,
+  }) => _send(
+    'POST',
+    path,
+    body: body,
+    authenticated: authenticated,
+    saveToken: saveToken,
+  );
 
   Future<Json> patch(String path, {required Json body}) =>
       _send('PATCH', path, body: body);
@@ -191,6 +201,7 @@ class ApiClient {
     Map<String, String>? query,
     Json? body,
     bool authenticated = true,
+    bool saveToken = true,
   }) async {
     final uri = Uri.parse('$baseUrl$path').replace(queryParameters: query);
     final request = http.Request(method, uri)
@@ -226,7 +237,9 @@ class ApiClient {
     debugPrint('[API] $method $uri -> ${response.statusCode}');
 
     final data = _decode(response);
-    await _saveTokenFrom(response, body: data);
+    if (saveToken) {
+      await _saveTokenFrom(response, body: data);
+    }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       // Ignore a late 401 that belongs to a session already replaced.

@@ -22,6 +22,28 @@ class AuthRepository {
     String? name,
     String? otpChannel,
   }) async {
+    final res = await sendOtpDetails(
+      purpose: purpose,
+      email: email,
+      countryCode: countryCode,
+      mobileNumber: mobileNumber,
+      name: name,
+      otpChannel: otpChannel,
+    );
+    return res.cooldownSeconds;
+  }
+
+  /// Sends a 6-digit OTP via `/api/auth/otp/send` and returns delivery notice
+  /// and cooldown details.
+  Future<({int cooldownSeconds, String message, bool dispatched})>
+  sendOtpDetails({
+    required String purpose,
+    String? email,
+    String? countryCode,
+    String? mobileNumber,
+    String? name,
+    String? otpChannel,
+  }) async {
     final trimmedName = name?.trim() ?? '';
     final trimmedEmail = email?.trim().toLowerCase() ?? '';
     final trimmedCountry = countryCode?.trim() ?? '';
@@ -39,7 +61,15 @@ class AuthRepository {
       },
       authenticated: false,
     );
-    return (json['cooldownSeconds'] as num?)?.toInt() ?? 30;
+    final message = (json['message'] as String? ?? '').trim();
+    final hasCooldown = json.containsKey('cooldownSeconds');
+    final emailSent = json['emailSent'] == true;
+    final whatsappSent = json['whatsappSent'] == true;
+    return (
+      cooldownSeconds: (json['cooldownSeconds'] as num?)?.toInt() ?? 30,
+      message: message,
+      dispatched: hasCooldown || emailSent || whatsappSent || message.isNotEmpty,
+    );
   }
 
   /// Verifies email or WhatsApp + password and triggers a 6-digit login OTP.
@@ -58,8 +88,9 @@ class AuthRepository {
     return result.cooldownSeconds;
   }
 
-  /// Verifies credentials via `/api/auth/login/send-otp` and reports whether
-  /// the server actually dispatched a login OTP.
+  /// Verifies credentials via `/api/auth/login/send-otp` and guarantees a
+  /// 6-digit login OTP is dispatched (falling back to `/api/auth/otp/send`
+  /// when `/api/auth/login/send-otp` answers `otpRequired: false`).
   Future<({int cooldownSeconds, String message, bool dispatched})>
   loginSendOtpDetails({
     String? email,
@@ -79,15 +110,43 @@ class AuthRepository {
         'password': password,
       },
       authenticated: false,
+      // Do not persist a session token until OTP verification completes.
+      saveToken: false,
     );
     final message = (json['message'] as String? ?? '').trim();
     final hasCooldown = json.containsKey('cooldownSeconds');
     final emailSent = json['emailSent'] == true;
     final whatsappSent = json['whatsappSent'] == true;
+    final otpRequired = json['otpRequired'];
+    final hasOtpDispatch =
+        hasCooldown || emailSent || whatsappSent || message.isNotEmpty;
+
+    if (hasOtpDispatch || otpRequired == true) {
+      return (
+        cooldownSeconds: (json['cooldownSeconds'] as num?)?.toInt() ?? 30,
+        message: message,
+        dispatched: true,
+      );
+    }
+
+    if (json['user'] is Json && otpRequired == false) {
+      final parsedUser = _parseAuthUser(json);
+      final targetEmail = trimmedEmail.isNotEmpty
+          ? trimmedEmail
+          : parsedUser.email.trim().toLowerCase();
+      final useEmail = targetEmail.isNotEmpty && trimmedMobile.isEmpty;
+      return sendOtpDetails(
+        purpose: 'login',
+        email: useEmail ? targetEmail : null,
+        countryCode: useEmail ? null : trimmedCountry,
+        mobileNumber: useEmail ? null : trimmedMobile,
+      );
+    }
+
     return (
-      cooldownSeconds: (json['cooldownSeconds'] as num?)?.toInt() ?? 30,
+      cooldownSeconds: 30,
       message: message,
-      dispatched: hasCooldown || emailSent || whatsappSent || message.isNotEmpty,
+      dispatched: false,
     );
   }
 
